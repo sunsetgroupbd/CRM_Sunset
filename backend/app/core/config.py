@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     supabase_db_url: str | None = None
     supabase_timeout_seconds: int = 10
 
+    # Swagger UI / ReDoc under /api/v1. Development shows them by default; production
+    # shows them only when API_DOCS_ENABLED=true and both credentials are set.
+    api_docs_enabled: bool = False
+    api_docs_username: str | None = None
+    api_docs_password: str | None = None
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
@@ -48,6 +54,16 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}
+
+    @property
+    def api_docs_credentials_set(self) -> bool:
+        return bool(self.api_docs_username and self.api_docs_password)
+
+    @property
+    def serve_api_docs(self) -> bool:
+        if self.is_production:
+            return self.api_docs_enabled and self.api_docs_credentials_set
+        return True
 
 
 @lru_cache

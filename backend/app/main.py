@@ -1,3 +1,5 @@
+import base64
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -20,13 +22,39 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+API_DOCS_BASE = f"{settings.api_v1_prefix}/docs"
+API_DOCS_PATHS = {
+    API_DOCS_BASE,
+    f"{settings.api_v1_prefix}/redoc",
+    f"{settings.api_v1_prefix}/openapi.json",
+} if settings.serve_api_docs else set()
+
+
+def is_api_docs_path(path: str) -> bool:
+    return bool(API_DOCS_PATHS) and (path in API_DOCS_PATHS or path.startswith(f"{API_DOCS_BASE}/"))
+
+
+def basic_auth_matches(header: str | None, username: str, password: str) -> bool:
+    scheme, _, value = (header or "").partition(" ")
+    if scheme.lower() != "basic" or not value.strip():
+        return False
+    try:
+        decoded = base64.b64decode(value.strip(), validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return False
+    given_user, separator, given_password = decoded.partition(":")
+    if not separator:
+        return False
+    return secrets.compare_digest(given_user, username) and secrets.compare_digest(given_password, password)
+
+
 app = FastAPI(
     title=settings.app_name,
     version=settings.version,
     description="Sunset CRM API.",
-    docs_url=None if settings.is_production else "/docs",
-    redoc_url=None if settings.is_production else "/redoc",
-    openapi_url=None if settings.is_production else "/openapi.json",
+    docs_url=API_DOCS_BASE if settings.serve_api_docs else None,
+    redoc_url=f"{settings.api_v1_prefix}/redoc" if settings.serve_api_docs else None,
+    openapi_url=f"{settings.api_v1_prefix}/openapi.json" if settings.serve_api_docs else None,
     lifespan=lifespan,
 )
 
@@ -37,6 +65,22 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def api_docs_basic_auth(request: Request, call_next):
+    if settings.api_docs_credentials_set and is_api_docs_path(request.url.path):
+        if not basic_auth_matches(
+            request.headers.get("authorization"),
+            settings.api_docs_username or "",
+            settings.api_docs_password or "",
+        ):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "API docs sign-in required.", "code": "not_authenticated"},
+                headers={"WWW-Authenticate": 'Basic realm="Sunset CRM API docs"'},
+            )
+    return await call_next(request)
 
 
 @app.exception_handler(AppError)

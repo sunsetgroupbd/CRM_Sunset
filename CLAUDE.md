@@ -4,7 +4,8 @@ Single-company real-estate **CRM** for Sunset Group. It is a CRM, not an ERP: do
 Project, Inventory, Accounts, Billing or HRM screens unless the owner asks.
 
 - Repo: https://github.com/arnab9961/CRM_Sunset (branch `main`)
-- Production: Docker Compose on the owner's VPS at `/var/www/CRM_Sunset`, plain HTTP on the server IP
+- Production: Docker Compose on the owner's VPS at `/var/www/CRM_Sunset`, HTTPS at
+  `https://crm.sunsetgroup.tech` behind nginx (proxies `/api/v1/` to backend port 8003, rest to frontend 3003)
 - Source of truth for features: the owner's "CRM MODULE" document. Its content is covered by
   `docs/step-2-crm-brief.md` and `docs/step-2-crm-report.md`
 
@@ -103,8 +104,11 @@ it deletes the database volume.
 
 ## Gotchas already hit
 
-- **Refresh cookie:** it is `Secure` only when the request is HTTPS (`x-forwarded-proto` / URL), because the VPS
-  runs plain HTTP. Override with `COOKIE_SECURE=true|false`.
+- **Refresh cookie:** it is `Secure` only when the request is HTTPS (`x-forwarded-proto` / URL).
+  Override with `COOKIE_SECURE=true|false`.
+- **API docs:** Swagger UI at `/api/v1/docs`, ReDoc at `/api/v1/redoc`. On by default in development;
+  in production only with `API_DOCS_ENABLED=true` plus `API_DOCS_USERNAME` / `API_DOCS_PASSWORD`
+  (HTTP Basic auth on the docs paths only).
 - **`NEXT_PUBLIC_API_URL`:** it is inlined at build time. Server routes use `API_URL=http://backend:8000/api/v1`
   inside Compose.
 - **Percentage padding:** it is measured from the parent's width. This once shrank the sidebar logo to 5px;
