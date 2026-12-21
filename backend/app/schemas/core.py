@@ -93,7 +93,7 @@ class EmployeePayload(BaseModel):
     department_id: str | None = None
     designation_id: str | None = None
     branch_id: str | None = None
-    phone: str | None = None
+    phone: str
     email: EmailStr | None = None
     joining_date: date | None = None
     date_of_birth: date | None = None
@@ -119,8 +119,13 @@ class EmployeePayload(BaseModel):
 
     @field_validator("phone")
     @classmethod
-    def validate_phone(cls, value: str | None) -> str | None:
-        return clean_bd_mobile(value)
+    def validate_phone(cls, value: str) -> str:
+        if value is None or not str(value).strip():
+            raise ValueError("Mobile number is required.")
+        cleaned = clean_bd_mobile(value)
+        if not cleaned:
+            raise ValueError("Mobile number is required.")
+        return cleaned
 
 
 class SalesTargetOut(ORMModel):

@@ -61,6 +61,14 @@ def test_employee_validation_plain_language(client):
     assert response.status_code == 422
     assert "Mobile number must be 11 digits" in response.json()["detail"]
 
+    missing = client.post(
+        "/api/v1/employees",
+        headers=headers,
+        json={"employee_code": "EMP-2", "full_name": "No Phone Employee"},
+    )
+    assert missing.status_code == 422
+    assert "Mobile number is required" in missing.json()["detail"]
+
 
 def test_settings_and_modules(client):
     headers = auth_headers(login(client))

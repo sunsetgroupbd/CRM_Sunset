@@ -39,7 +39,11 @@ def _upload(client, headers, content, path="imports/leads", filename="leads.xlsx
 
 
 def _fair_executive(client, db, headers, code="20260001", name="Fair Executive"):
-    employee = client.post("/api/v1/employees", headers=headers, json={"employee_code": code, "full_name": name})
+    employee = client.post(
+        "/api/v1/employees",
+        headers=headers,
+        json={"employee_code": code, "full_name": name, "phone": "01700000002"},
+    )
     assert employee.status_code == 201, employee.text
     user = client.post(
         "/api/v1/users",

@@ -296,6 +296,8 @@ export interface CrmAssignableUser {
   role_slug?: string | null;
   team_id: string | null;
   team_name: string | null;
+  job_id?: string | null;
+  phone?: string | null;
 }
 
 export interface CrmScope {
@@ -358,7 +360,11 @@ export interface CrmLead {
   assigned_sr_id: string | null;
   assigned_cr_id: string | null;
   assigned_sr_name: string | null;
+  assigned_sr_job_id?: string | null;
+  assigned_sr_phone?: string | null;
   assigned_cr_name: string | null;
+  assigned_cr_job_id?: string | null;
+  assigned_cr_phone?: string | null;
   team_id: string | null;
   team_name: string | null;
   stage_id: string | null;
@@ -385,6 +391,21 @@ export interface CrmLead {
   updated_at: string | null;
   duplicate_warning?: string;
   duplicates?: CrmDuplicateInfo;
+}
+
+export interface CrmAssigneeLeadSummary {
+  id: string;
+  lead_code: string;
+  name: string;
+  mobile: string;
+  stage_id: string | null;
+  stage_name: string | null;
+  status: string;
+  next_activity_at: string | null;
+}
+
+export interface CrmLeadsPage extends Page<CrmLead> {
+  assignee_leads?: Record<string, CrmAssigneeLeadSummary[]>;
 }
 
 export interface CrmDuplicateInfo {

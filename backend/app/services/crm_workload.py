@@ -17,10 +17,11 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import and_, case, exists, func, not_, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.v1.crm.common import (
     GROUP,
+    employee_phone_for_user,
     lead_team_ids,
     record_assignment,
     scoped_lead_ids,
@@ -121,7 +122,7 @@ def _crm_flags(db: Session, role_id: str, cache: dict[str, dict]) -> dict:
 
 def visible_users(db: Session, actor: User) -> list[User]:
     """Active CRM users the actor may look at, honouring own / team / all scope."""
-    stmt = select(User).where(User.status == "active")
+    stmt = select(User).options(selectinload(User.employee)).where(User.status == "active")
     if not can_view_all(db, actor, GROUP):
         team_ids = lead_team_ids(db, actor)
         if team_ids:
@@ -742,6 +743,7 @@ def _plan_rebalance(db: Session, actor: User, payload) -> dict:
         for user in users
         if user.id not in source_ids
         and _can_edit_crm(db, user)
+        and employee_phone_for_user(user)
         and (not payload.team_id or _team_of(db, user.id) == payload.team_id)
     ]
     if not recipients:

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.clock import local_today
 from app.core.errors import AppError, not_found
@@ -124,12 +124,81 @@ def stage_name(db: Session, stage_id: str | None) -> str | None:
     return stage.name if stage else None
 
 
+def is_new_assignment_stage(db: Session, stage_id: str | None) -> bool:
+    name = stage_name(db, stage_id)
+    return bool(name and name.strip().lower() == "new assignment")
+
+
+def assignee_lead_summaries(db: Session, user: User, leads: list[CrmLead]) -> dict[str, list[dict]]:
+    """All visible leads assigned to each employee found on ``leads``, keyed by user id."""
+    ids = sorted(
+        {
+            user_id
+            for lead in leads
+            for user_id in (lead.assigned_sr_id, lead.assigned_cr_id)
+            if user_id
+        }
+    )
+    if not ids:
+        return {}
+    stages = {row.id: row.name for row in db.scalars(select(CrmLeadStage)).all()}
+    stmt = lead_scope(
+        select(CrmLead).where(
+            or_(CrmLead.assigned_sr_id.in_(ids), CrmLead.assigned_cr_id.in_(ids)),
+            CrmLead.is_deleted.is_(False),
+            CrmLead.status != "junk",
+        ),
+        db,
+        user,
+    ).order_by(CrmLead.created_at.desc(), CrmLead.id)
+    result: dict[str, list[dict]] = {user_id: [] for user_id in ids}
+    for row in db.scalars(stmt).all():
+        summary = {
+            "id": row.id,
+            "lead_code": row.lead_code,
+            "name": row.name,
+            "mobile": row.mobile,
+            "stage_id": row.stage_id,
+            "stage_name": stages.get(row.stage_id or ""),
+            "status": row.status,
+            "next_activity_at": row.next_activity_at.isoformat() if row.next_activity_at else None,
+        }
+        for user_id in {row.assigned_sr_id, row.assigned_cr_id}:
+            if user_id and user_id in result:
+                result[user_id].append(summary)
+    return result
+
+
 def user_names(db: Session, ids: list[str | None]) -> dict[str, str]:
     wanted = {value for value in ids if value}
     if not wanted:
         return {}
     rows = db.scalars(select(User).where(User.id.in_(wanted))).all()
     return {row.id: row.name for row in rows}
+
+
+def user_profiles(db: Session, ids: list[str | None]) -> dict[str, dict[str, str | None]]:
+    """Names plus the linked employee's Job ID and mobile, in one query."""
+    wanted = {value for value in ids if value}
+    if not wanted:
+        return {}
+    rows = db.scalars(
+        select(User).options(selectinload(User.employee)).where(User.id.in_(wanted))
+    ).all()
+    return {
+        row.id: {
+            "name": row.name,
+            "job_id": row.employee.employee_code if row.employee else None,
+            "phone": try_clean_mobile(row.employee.phone) if row.employee else None,
+        }
+        for row in rows
+    }
+
+
+def employee_phone_for_user(user: User) -> str | None:
+    """The employee's valid mobile number, or None when the employee has none."""
+    employee = user.employee
+    return try_clean_mobile(employee.phone) if employee else None
 
 
 def named_map(db: Session, model: Any, ids: list[str | None]) -> dict[str, str]:
@@ -202,8 +271,10 @@ def record_assignment(
     )
 
 
-def require_assignable_user(db: Session, user_id: str | None, label: str = "user") -> User | None:
-    """An active user whose role can work CRM leads. 422 otherwise."""
+def require_assignable_user(
+    db: Session, user_id: str | None, label: str = "user", *, require_phone: bool = True
+) -> User | None:
+    """An active CRM user; assigning leads also needs the employee mobile number."""
     if not user_id:
         return None
     target = db.get(User, user_id)
@@ -212,6 +283,12 @@ def require_assignable_user(db: Session, user_id: str | None, label: str = "user
     flags = get_permissions(db, target.role_id).get("crm") or {}
     if not (flags.get("view") or flags.get("view_all")):
         raise AppError(422, f"{target.name} does not have CRM access, so cannot be chosen.", "invalid_user")
+    if require_phone and employee_phone_for_user(target) is None:
+        raise AppError(
+            422,
+            f"Add a mobile number for {target.name} in Employees before assigning leads.",
+            "employee_phone_required",
+        )
     return target
 
 
@@ -223,7 +300,7 @@ def decorate_leads(db: Session, leads: list[CrmLead]) -> list[dict]:
     """Serialise leads with every display name loaded in one query per lookup (no N+1)."""
     if not leads:
         return []
-    user_map = user_names(
+    profiles = user_profiles(
         db,
         [
             value
@@ -231,6 +308,7 @@ def decorate_leads(db: Session, leads: list[CrmLead]) -> list[dict]:
             for value in (lead.assigned_sr_id, lead.assigned_cr_id, lead.created_by, lead.junked_by, lead.sold_by)
         ],
     )
+    user_map = {user_id: profile["name"] for user_id, profile in profiles.items()}
     stages = {
         row.id: row
         for row in db.scalars(
@@ -276,7 +354,11 @@ def decorate_leads(db: Session, leads: list[CrmLead]) -> list[dict]:
                 "assigned_sr_id": lead.assigned_sr_id,
                 "assigned_cr_id": lead.assigned_cr_id,
                 "assigned_sr_name": user_map.get(lead.assigned_sr_id or ""),
+                "assigned_sr_job_id": profiles.get(lead.assigned_sr_id or "", {}).get("job_id"),
+                "assigned_sr_phone": profiles.get(lead.assigned_sr_id or "", {}).get("phone"),
                 "assigned_cr_name": user_map.get(lead.assigned_cr_id or ""),
+                "assigned_cr_job_id": profiles.get(lead.assigned_cr_id or "", {}).get("job_id"),
+                "assigned_cr_phone": profiles.get(lead.assigned_cr_id or "", {}).get("phone"),
                 "team_id": lead.team_id,
                 "team_name": team_map.get(lead.team_id or ""),
                 "stage_id": lead.stage_id,
@@ -431,6 +513,10 @@ def apply_lead_filters(stmt: Any, filters: LeadFilters, db: Session) -> Any:
             stmt = stmt.where(CrmLead.stage_id.is_(None))
         else:
             stmt = stmt.where(CrmLead.stage_id == f.stage_id)
+            if is_new_assignment_stage(db, f.stage_id):
+                stmt = stmt.where(
+                    or_(CrmLead.assigned_sr_id.is_not(None), CrmLead.assigned_cr_id.is_not(None))
+                )
     if f.lead_type == "converted":
         stmt = stmt.where(CrmLead.status == "converted")
     elif f.lead_type == "non_converted":

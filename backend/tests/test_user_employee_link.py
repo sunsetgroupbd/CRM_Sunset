@@ -54,7 +54,9 @@ def test_new_user_uses_the_given_employee_code(client, db):
 def test_code_of_an_existing_free_employee_links_it(client, db):
     headers = auth_headers(login(client))
     employee = client.post(
-        "/api/v1/employees", headers=headers, json={"employee_code": "20269999", "full_name": "Existing Staff"}
+        "/api/v1/employees",
+        headers=headers,
+        json={"employee_code": "20269999", "full_name": "Existing Staff", "phone": "01700000003"},
     )
     assert employee.status_code == 201, employee.text
 
@@ -71,7 +73,9 @@ def test_code_of_an_existing_free_employee_links_it(client, db):
 def test_chosen_employee_is_linked_without_creating_another(client, db):
     headers = auth_headers(login(client))
     employee = client.post(
-        "/api/v1/employees", headers=headers, json={"employee_code": "LINK-1", "full_name": "Chosen Staff"}
+        "/api/v1/employees",
+        headers=headers,
+        json={"employee_code": "LINK-1", "full_name": "Chosen Staff", "phone": "01700000004"},
     )
     before = len(db.scalars(select(Employee)).all())
 
@@ -156,6 +160,7 @@ def test_employee_experience_and_yearly_sales_targets(client, db):
     base = {
         "employee_code": "20265555",
         "full_name": "Target Person",
+        "phone": "01700000005",
         "total_experience_years": 8.5,
         "real_estate_experience_years": 4,
         "sales_targets": [

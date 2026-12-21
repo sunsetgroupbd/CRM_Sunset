@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user, require_permission
 from app.api.utils import count_query, get_or_404, page_dict
-from app.api.v1.crm.common import lookup_options, scope_info
+from app.api.v1.crm.common import lookup_options, scope_info, try_clean_mobile
 from app.core.audit import model_to_dict, record_audit
 from app.core.database import get_db
 from app.core.errors import AppError, not_found
@@ -523,7 +523,9 @@ def assignable_users(
     _user: User = Depends(require_permission("crm", "view")),
 ):
     """Active users who can actually work CRM leads (CRM view permission)."""
-    users = db.scalars(select(User).where(User.status == "active").order_by(User.name)).all()
+    users = db.scalars(
+        select(User).options(selectinload(User.employee)).where(User.status == "active").order_by(User.name)
+    ).all()
     memberships = db.scalars(select(CrmTeamMember)).all()
     team_by_user = {row.user_id: row.team_id for row in memberships}
     teams = {team.id: team.name for team in db.scalars(select(CrmTeam)).all()}
@@ -547,6 +549,8 @@ def assignable_users(
                 "role_slug": role.slug if role else None,
                 "team_id": team_by_user.get(row.id),
                 "team_name": teams.get(team_by_user.get(row.id, "")),
+                "job_id": row.employee.employee_code if row.employee else None,
+                "phone": try_clean_mobile(row.employee.phone) if row.employee else None,
             }
         )
     return result

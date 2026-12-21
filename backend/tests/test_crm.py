@@ -75,6 +75,11 @@ def _create_seeded_role_user(db, email, name, role_slug):
         status="active",
     )
     db.add(user)
+    db.flush()
+    from app.services.employees import create_employee_for_user
+
+    employee = create_employee_for_user(db, user)
+    employee.phone = "01700000000"
     db.commit()
     db.refresh(user)
     return user
@@ -399,7 +404,7 @@ def test_excel_and_fair_csv_import(client, db):
     employee = client.post(
         "/api/v1/employees",
         headers=headers,
-        json={"employee_code": "20260001", "full_name": "Fair Executive"},
+        json={"employee_code": "20260001", "full_name": "Fair Executive", "phone": "01700000001"},
     ).json()
     user = client.post(
         "/api/v1/users",
@@ -512,3 +517,88 @@ def test_reports_catalog_dashboard_and_exports(client):
     assert export_leads.content[:2] == b"PK"
     logs = client.get("/api/v1/audit-logs?action=export", headers=headers).json()
     assert logs["total"] >= 2
+
+
+def test_employee_mobile_is_required_before_assigning_leads(client, db):
+    headers = auth_headers(login(client))
+    rep = _create_sales_user(db, "no.phone.rep@example.com", "No Phone Rep", slug="no_phone_rep")
+
+    from app.models import Employee
+
+    employee = db.get(Employee, rep.employee_id)
+    assert employee is not None
+    employee.phone = None
+    db.commit()
+
+    blocked = client.post(
+        "/api/v1/crm/leads",
+        headers=headers,
+        json=_lead_payload(name="Blocked Assignment", mobile="01770000101", assigned_sr_id=rep.id),
+    )
+    assert blocked.status_code == 422, blocked.text
+    assert blocked.json()["code"] == "employee_phone_required"
+    assert "Add a mobile number" in blocked.json()["detail"]
+
+    lead = _create_lead(client, headers, name="Waiting Lead", mobile="01770000102")
+    bulk = client.post(
+        "/api/v1/crm/leads/bulk/assign",
+        headers=headers,
+        json={"lead_ids": [lead["id"]], "user_id": rep.id},
+    )
+    assert bulk.status_code == 422, bulk.text
+    assert bulk.json()["code"] == "employee_phone_required"
+
+
+def test_new_assignment_stage_shows_assigned_leads_and_employee_details(client, db):
+    headers = auth_headers(login(client))
+    lookups = _lookup_options(client, headers)
+    stage = next(item for item in lookups["lead-stages"] if item["name"] == "New Assignment")
+    other_stage = next(item for item in lookups["lead-stages"] if item["id"] != stage["id"])
+    rep = _create_seeded_role_user(db, "new.assignment.rep@example.com", "Assignment Rep", "sales_executive")
+
+    assigned = _create_lead(
+        client,
+        headers,
+        name="Assigned New Lead",
+        mobile="01770000201",
+        stage_id=stage["id"],
+        assigned_sr_id=rep.id,
+    )
+    unassigned = _create_lead(
+        client,
+        headers,
+        name="Unassigned New Lead",
+        mobile="01770000202",
+        stage_id=stage["id"],
+    )
+    other = _create_lead(
+        client,
+        headers,
+        name="Other Stage Lead",
+        mobile="01770000203",
+        stage_id=other_stage["id"],
+        assigned_sr_id=rep.id,
+    )
+
+    response = client.get("/api/v1/crm/leads", headers=headers, params={"stage_id": stage["id"]})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    ids = {item["id"] for item in body["items"]}
+    assert assigned["id"] in ids
+    assert unassigned["id"] not in ids
+    assert other["id"] not in ids
+
+    row = next(item for item in body["items"] if item["id"] == assigned["id"])
+    assert row["assigned_sr_job_id"] == rep.employee.employee_code
+    assert row["assigned_sr_phone"] == rep.employee.phone
+
+    employee_leads = body["assignee_leads"][rep.id]
+    employee_lead_ids = {item["id"] for item in employee_leads}
+    assert assigned["id"] in employee_lead_ids
+    assert other["id"] in employee_lead_ids
+    assert unassigned["id"] not in employee_lead_ids
+
+    dashboard = client.get("/api/v1/crm/dashboard", headers=headers).json()
+    card = next(item for item in dashboard["stage_cards"] if item["stage_id"] == stage["id"])
+    assert card["count"] == 1
+

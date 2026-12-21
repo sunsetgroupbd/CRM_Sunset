@@ -9,11 +9,13 @@ from app.api.deps import require_permission
 from app.api.utils import count_query, get_or_404, page_dict, sort_statement
 from app.api.v1.crm.common import (
     apply_lead_filters,
+    assignee_lead_summaries,
     decorate_lead,
     decorate_leads,
     duplicate_mobile_info,
     duplicate_warning_text,
     get_lead,
+    is_new_assignment_stage,
     lead_filters_dep,
     lead_scope,
     named_map,
@@ -92,7 +94,11 @@ def list_leads(
     total = count_query(db, stmt)
     stmt = sort_statement(stmt, CrmLead, sort, order, LEAD_SORT_FIELDS).order_by(CrmLead.id)
     leads = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
-    return page_dict(decorate_leads(db, leads), total, page, page_size)
+    data = decorate_leads(db, leads)
+    result = page_dict(data, total, page, page_size)
+    if is_new_assignment_stage(db, filters.stage_id):
+        result["assignee_leads"] = assignee_lead_summaries(db, user, leads)
+    return result
 
 
 @router.get("/leads/export")

@@ -66,7 +66,8 @@ def job_id_for(email: str) -> str:
         user = session.scalar(select(User).where(User.email == email.strip().lower()))
         assert user is not None, f"No user with email {email}"
         if user.employee is None:
-            create_employee_for_user(session, user)
+            employee = create_employee_for_user(session, user)
+            employee.phone = "01700000000"
             session.commit()
             session.refresh(user)
         return user.employee.employee_code
@@ -124,6 +125,11 @@ def create_user_with_permissions(
         status="active",
     )
     db.add(user)
+    db.flush()
+    from app.services.employees import create_employee_for_user
+
+    employee = create_employee_for_user(db, user)
+    employee.phone = "01700000000"
     db.commit()
     db.refresh(user)
     return user

@@ -41,7 +41,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
 import { api, apiDownload, ApiError, saveBlob } from "@/lib/api";
 import { formatDate, formatDateTime, formatNumber, titleCase, whatsappLink } from "@/lib/format";
-import type { CrmLead, CrmScope, Page } from "@/lib/types";
+import type { CrmAssigneeLeadSummary, CrmLead, CrmLeadsPage, CrmScope } from "@/lib/types";
 
 const FILTER_KEYS = [
   "stage_id",
@@ -126,6 +126,7 @@ function LeadsWorkspace() {
   const [sort, setSort] = useState("lead_date");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [rows, setRows] = useState<CrmLead[]>([]);
+  const [assigneeLeads, setAssigneeLeads] = useState<Record<string, CrmAssigneeLeadSummary[]>>({});
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +162,13 @@ function LeadsWorkspace() {
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [users]);
 
+  const newAssignmentStageId = useMemo(
+    () =>
+      (lookups["lead-stages"] ?? []).find((stage) => stage.name.trim().toLowerCase() === "new assignment")?.id ?? null,
+    [lookups],
+  );
+  const isNewAssignment = Boolean(newAssignmentStageId && applied.stage_id === newAssignmentStageId);
+
   // Only the filters (no paging) are reused for export and "apply to all filtered".
   const filterQuery = useMemo(() => {
     const query: Record<string, string> = {};
@@ -180,8 +188,9 @@ function LeadsWorkspace() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.get<Page<CrmLead>>("/crm/leads", params);
+      const data = await api.get<CrmLeadsPage>("/crm/leads", params);
       setRows(data.items);
+      setAssigneeLeads(data.assignee_leads ?? {});
       setTotal(data.total);
       setSelected(new Set());
       setAllFiltered(false);
@@ -282,7 +291,7 @@ function LeadsWorkspace() {
     }
   }
 
-  const columns: DataColumn<CrmLead>[] = [
+  const standardColumns: DataColumn<CrmLead>[] = [
     {
       key: "select",
       header: "",
@@ -365,6 +374,61 @@ function LeadsWorkspace() {
       render: (row) => <RowActions row={row} canEdit={can("crm", "edit")} onEdit={() => openEdit(row)} onDelete={() => void deleteOne(row)} canDelete={can("crm", "delete")} />,
     },
   ];
+
+  const newAssignmentColumns: DataColumn<CrmLead>[] = [
+    standardColumns[0],
+    {
+      key: "name",
+      header: "Lead Name",
+      sortable: true,
+      className: "max-w-[220px]",
+      render: (row) => (
+        <div className="min-w-0">
+          <Link href={`/crm/leads/${row.id}`} className="font-semibold text-primary hover:text-accent">
+            {row.name}
+          </Link>
+          <p className="text-xs text-muted">{row.lead_code}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <StatusBadge tone="accent">{row.stage_name ?? "No stage"}</StatusBadge>
+            {row.status !== "active" && (
+              <StatusBadge tone={statusToneForLead(row.status)}>{titleCase(row.status)}</StatusBadge>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "mobile",
+      header: "Number",
+      sortable: true,
+      render: (row) => (
+        <a href={`tel:${row.mobile}`} className="text-sm font-semibold text-ink hover:text-accent">
+          {row.mobile}
+        </a>
+      ),
+    },
+    {
+      key: "assigned_employee",
+      header: "Assigned employee",
+      render: (row) => <AssignedEmployee row={row} />,
+    },
+    {
+      key: "assignee_leads",
+      header: "All leads of this employee",
+      render: (row) => {
+        const employee = primaryAssignee(row);
+        return (
+          <AssigneeLeadsList
+            assignee={employee}
+            leads={employee ? assigneeLeads[employee.id] ?? [] : []}
+          />
+        );
+      },
+    },
+    standardColumns[standardColumns.length - 1],
+  ];
+
+  const columns = isNewAssignment ? newAssignmentColumns : standardColumns;
 
   function openEdit(row: CrmLead) {
     setEditing(row);
@@ -532,6 +596,10 @@ function LeadsWorkspace() {
         </Card>
       )}
 
+      {isNewAssignment && (
+        <p className="mb-3 text-sm text-muted">Only leads assigned to an employee are shown.</p>
+      )}
+
       {/* Desktop and tablet: table. */}
       <div className="hidden md:block">
         <DataTable
@@ -568,7 +636,7 @@ function LeadsWorkspace() {
               </Button>
             ) : undefined
           }
-          minWidthClass="min-w-[1100px]"
+          minWidthClass={isNewAssignment ? "min-w-[1250px]" : "min-w-[1100px]"}
         />
       </div>
 
@@ -593,6 +661,8 @@ function LeadsWorkspace() {
             setPageSize(size);
             setPage(1);
           }}
+          isNewAssignment={isNewAssignment}
+          assigneeLeads={assigneeLeads}
         />
       </div>
 
@@ -693,6 +763,85 @@ function LeadsWorkspace() {
   );
 }
 
+type AssignedEmployeeInfo = {
+  id: string;
+  name: string;
+  jobId: string | null;
+  phone: string | null;
+};
+
+function primaryAssignee(row: CrmLead): AssignedEmployeeInfo | null {
+  if (row.assigned_sr_id) {
+    return {
+      id: row.assigned_sr_id,
+      name: row.assigned_sr_name ?? "Assigned employee",
+      jobId: row.assigned_sr_job_id ?? null,
+      phone: row.assigned_sr_phone ?? null,
+    };
+  }
+  if (row.assigned_cr_id) {
+    return {
+      id: row.assigned_cr_id,
+      name: row.assigned_cr_name ?? "Assigned employee",
+      jobId: row.assigned_cr_job_id ?? null,
+      phone: row.assigned_cr_phone ?? null,
+    };
+  }
+  return null;
+}
+
+function AssignedEmployee({ row }: { row: CrmLead }) {
+  const employee = primaryAssignee(row);
+  if (!employee) {
+    return <span className="text-sm text-muted">Unassigned</span>;
+  }
+  return (
+    <div className="space-y-0.5">
+      <p className="text-sm font-semibold text-ink">{employee.name}</p>
+      <p className="text-xs text-muted">Job ID: {employee.jobId ?? "Not set"}</p>
+      {employee.phone ? (
+        <a href={`tel:${employee.phone}`} className="text-sm font-semibold text-primary hover:text-accent">
+          {employee.phone}
+        </a>
+      ) : (
+        <p className="text-xs font-semibold text-danger">Mobile number missing</p>
+      )}
+    </div>
+  );
+}
+
+function AssigneeLeadsList({
+  assignee,
+  leads,
+}: {
+  assignee: AssignedEmployeeInfo | null;
+  leads: CrmAssigneeLeadSummary[];
+}) {
+  if (!assignee) {
+    return <span className="text-sm text-muted">Unassigned</span>;
+  }
+  if (leads.length === 0) {
+    return <span className="text-sm text-muted">No leads.</span>;
+  }
+  return (
+    <div className="min-w-0">
+      <p className="text-xs font-semibold text-ink">{formatNumber(leads.length)} lead(s)</p>
+      <ul className="mt-1 max-h-36 space-y-1 overflow-y-auto pr-1 text-xs">
+        {leads.map((lead) => (
+          <li key={lead.id} className="flex min-w-0 items-start gap-1.5">
+            <Link href={`/crm/leads/${lead.id}`} className="min-w-0 flex-1 truncate font-semibold text-primary hover:text-accent">
+              {lead.name}
+            </Link>
+            <a href={`tel:${lead.mobile}`} className="shrink-0 text-ink hover:text-accent">
+              {lead.mobile}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function NextActivity({ row }: { row: CrmLead }) {
   if (!row.next_activity_at) return <span className="text-sm text-muted">Not scheduled</span>;
   const overdue = row.status === "active" && new Date(row.next_activity_at).getTime() < Date.now();
@@ -761,6 +910,8 @@ function MobileLeadList({
   onPage,
   pageSize,
   onPageSize,
+  isNewAssignment,
+  assigneeLeads,
 }: {
   rows: CrmLead[];
   loading: boolean;
@@ -777,6 +928,8 @@ function MobileLeadList({
   onPage: (page: number) => void;
   pageSize: number;
   onPageSize: (size: number) => void;
+  isNewAssignment: boolean;
+  assigneeLeads: Record<string, CrmAssigneeLeadSummary[]>;
 }) {
   if (error) {
     return (
@@ -811,6 +964,8 @@ function MobileLeadList({
       <ul className="space-y-3">
         {rows.map((row) => {
           const whatsapp = whatsappLink(row.mobile);
+          const employee = primaryAssignee(row);
+          const employeeLeads = employee ? assigneeLeads[employee.id] ?? [] : [];
           return (
             <li key={row.id} className="rounded-xl border border-border bg-surface p-3 shadow-card">
               <div className="flex items-start gap-2">
@@ -837,6 +992,24 @@ function MobileLeadList({
                   </div>
                 </div>
               </div>
+              {isNewAssignment ? (
+                <div className="mt-2 space-y-2 text-xs">
+                  <div>
+                    <p className="font-semibold uppercase tracking-wide text-muted">Number</p>
+                    <a href={`tel:${row.mobile}`} className="text-sm font-semibold text-ink hover:text-accent">
+                      {row.mobile}
+                    </a>
+                  </div>
+                  <div>
+                    <p className="font-semibold uppercase tracking-wide text-muted">Assigned employee</p>
+                    <AssignedEmployee row={row} />
+                  </div>
+                  <div>
+                    <p className="font-semibold uppercase tracking-wide text-muted">All leads of this employee</p>
+                    <AssigneeLeadsList assignee={employee} leads={employeeLeads} />
+                  </div>
+                </div>
+              ) : (
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                 <div>
                   <dt className="font-semibold uppercase tracking-wide text-muted">SR</dt>
@@ -857,6 +1030,7 @@ function MobileLeadList({
                   </dd>
                 </div>
               </dl>
+              )}
               <div className="mt-2 flex flex-wrap gap-2 border-t border-border pt-2">
                 <a href={`tel:${row.mobile}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent-soft px-3 text-sm font-semibold text-accent">
                   <Phone className="h-4 w-4" aria-hidden="true" /> {row.mobile}

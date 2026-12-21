@@ -16,8 +16,9 @@ Everything is grouped SQL, so it does not load every lead into memory.
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from app.api.v1.crm.common import employee_phone_for_user
 from app.core.clock import company_tz, local_now
 from app.core.database import now_utc
 from app.core.permissions import get_permissions
@@ -65,11 +66,15 @@ def eligible_users(db: Session, config: dict | None = None) -> list[User]:
     ids = config["eligible_user_ids"]
     if not ids:
         return []
-    users = db.scalars(select(User).where(User.id.in_(ids), User.status == "active")).all()
+    users = db.scalars(
+        select(User)
+        .options(selectinload(User.employee))
+        .where(User.id.in_(ids), User.status == "active")
+    ).all()
     result = []
     for user in users:
         flags = get_permissions(db, user.role_id).get("crm") or {}
-        if flags.get("edit"):
+        if flags.get("edit") and employee_phone_for_user(user):
             result.append(user)
     return result
 

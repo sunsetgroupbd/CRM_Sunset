@@ -16,11 +16,12 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import require_permission
 from app.api.utils import count_query, page_dict
 from app.api.v1.crm.common import (
+    employee_phone_for_user,
     record_assignment,
     require_assignable_user,
     team_for_user,
@@ -254,17 +255,22 @@ def _name_map(db: Session, model) -> dict[str, str]:
     return {row.name.strip().lower(): row.id for row in db.scalars(stmt).all()}
 
 
-def _user_map(db: Session) -> dict[str, str]:
-    """Active users who can work CRM leads, found by name or email."""
+def _user_map(db: Session) -> tuple[dict[str, str], set[str]]:
+    """Active CRM users found by name or email, plus the ids that have an employee mobile."""
     result: dict[str, str] = {}
-    for person in db.scalars(select(User).where(User.status == "active")).all():
+    assignable: set[str] = set()
+    for person in db.scalars(
+        select(User).options(selectinload(User.employee)).where(User.status == "active")
+    ).all():
         flags = get_permissions(db, person.role_id).get("crm") or {}
         if not (flags.get("view") or flags.get("view_all")):
             continue
         result.setdefault(person.name.strip().lower(), person.id)
         if person.email:
             result.setdefault(person.email.strip().lower(), person.id)
-    return result
+        if employee_phone_for_user(person):
+            assignable.add(person.id)
+    return result, assignable
 
 
 def _parse_date(value: str, default: date) -> date:
@@ -358,7 +364,7 @@ def evaluate(
     db: Session, rows: list[tuple[int, dict[str, str]]], defaults: Defaults, duplicate_mode: str
 ) -> Evaluation:
     maps = {key: _name_map(db, model) for key, (_label, model) in LABELS.items()}
-    users = _user_map(db)
+    users, assignable_ids = _user_map(db)
     existing = {
         mobile: code
         for mobile, code in db.execute(
@@ -436,6 +442,10 @@ def evaluate(
         else:
             sr_id = user_lookup("assigned_sr", "Assigned SR") or defaults.assign_user_id
         cr_id = user_lookup("assigned_cr", "Assigned CR")
+        if sr_id and sr_id not in assignable_ids:
+            problems.append("Assigned SR has no mobile number, so leads cannot be assigned")
+        if cr_id and cr_id not in assignable_ids:
+            problems.append("Assigned CR has no mobile number, so leads cannot be assigned")
 
         if problems:
             results.append(RowResult(number, "error", "; ".join(problems)))
@@ -596,7 +606,12 @@ def _fair_executive(db: Session, filename: str) -> tuple[Employee, User, str]:
     try:
         require_assignable_user(db, user.id, "executive")
     except AppError as exc:
-        raise AppError(422, f"Executive {code}: {exc.detail}", "executive_no_crm_access")
+        error_code = (
+            "executive_phone_required"
+            if exc.code == "employee_phone_required"
+            else "executive_no_crm_access"
+        )
+        raise AppError(422, f"Executive {code}: {exc.detail}", error_code)
     return employee, user, code
 
 

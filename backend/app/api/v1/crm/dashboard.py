@@ -4,7 +4,7 @@ import calendar as month_calendar
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -158,7 +158,18 @@ def crm_dashboard(
     stage_rows = db.execute(
         select(CrmLeadStage.id, CrmLeadStage.name, CrmLeadStage.probability, func.count(CrmLead.id))
         .select_from(CrmLeadStage)
-        .outerjoin(CrmLead, and_(CrmLead.stage_id == CrmLeadStage.id, *open_cohort))
+        .outerjoin(
+            CrmLead,
+            and_(
+                CrmLead.stage_id == CrmLeadStage.id,
+                *open_cohort,
+                or_(
+                    func.lower(func.trim(CrmLeadStage.name)) != "new assignment",
+                    CrmLead.assigned_sr_id.is_not(None),
+                    CrmLead.assigned_cr_id.is_not(None),
+                ),
+            ),
+        )
         .where(CrmLeadStage.is_active.is_(True))
         .group_by(CrmLeadStage.id, CrmLeadStage.name, CrmLeadStage.probability, CrmLeadStage.sort_order)
         .order_by(CrmLeadStage.sort_order, CrmLeadStage.name)

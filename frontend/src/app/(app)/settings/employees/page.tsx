@@ -24,8 +24,14 @@ const fields: ResourceField[] = [
     name: "phone",
     label: "Mobile number",
     type: "text",
+    required: true,
     placeholder: "01XXXXXXXXX",
-    helper: "11-digit mobile.",
+    helper: "11-digit mobile. Required before this employee can get leads.",
+    validate: (value) => {
+      const digits = String(value ?? "").replace(/\D/g, "");
+      const normalised = digits.length === 13 && digits.startsWith("880") ? `0${digits.slice(3)}` : digits;
+      return /^01[3-9]\d{8}$/.test(normalised) ? null : "Mobile number must be 11 digits and start with 01.";
+    },
     section: "Contact",
   },
   { name: "email", label: "Email", type: "email", placeholder: "employee@company.com", section: "Contact" },

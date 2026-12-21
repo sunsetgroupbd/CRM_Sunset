@@ -158,7 +158,7 @@ def _validate_refs(db: Session, place_id: str | None, task_type_id: str | None, 
         raise AppError(422, "Please choose a valid visit place.", "invalid_visit_place")
     if task_type_id and db.get(CrmTaskType, task_type_id) is None:
         raise AppError(422, "Please choose a valid task type.", "invalid_task_type")
-    require_assignable_user(db, user_id, "employee")
+    require_assignable_user(db, user_id, "employee", require_phone=False)
 
 
 def _filtered(
