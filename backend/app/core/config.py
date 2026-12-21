@@ -42,7 +42,8 @@ class Settings(BaseSettings):
     supabase_timeout_seconds: int = 10
 
     # Swagger UI / ReDoc under /api/v1. Development shows them by default; production
-    # shows them only when API_DOCS_ENABLED=true and both credentials are set.
+    # shows them when API_DOCS_ENABLED=true. Setting both credentials protects the docs
+    # paths with HTTP Basic auth; leaving them blank makes the docs public.
     api_docs_enabled: bool = False
     api_docs_username: str | None = None
     api_docs_password: str | None = None
@@ -61,9 +62,7 @@ class Settings(BaseSettings):
 
     @property
     def serve_api_docs(self) -> bool:
-        if self.is_production:
-            return self.api_docs_enabled and self.api_docs_credentials_set
-        return True
+        return self.api_docs_enabled if self.is_production else True
 
 
 @lru_cache

@@ -107,8 +107,8 @@ it deletes the database volume.
 - **Refresh cookie:** it is `Secure` only when the request is HTTPS (`x-forwarded-proto` / URL).
   Override with `COOKIE_SECURE=true|false`.
 - **API docs:** Swagger UI at `/api/v1/docs`, ReDoc at `/api/v1/redoc`. On by default in development;
-  in production only with `API_DOCS_ENABLED=true` plus `API_DOCS_USERNAME` / `API_DOCS_PASSWORD`
-  (HTTP Basic auth on the docs paths only).
+  in production only with `API_DOCS_ENABLED=true`. If `API_DOCS_USERNAME` and `API_DOCS_PASSWORD` are
+  both set, the docs paths require HTTP Basic auth; otherwise they are public.
 - **`NEXT_PUBLIC_API_URL`:** it is inlined at build time. Server routes use `API_URL=http://backend:8000/api/v1`
   inside Compose.
 - **Percentage padding:** it is measured from the parent's width. This once shrank the sidebar logo to 5px;

@@ -19,6 +19,7 @@ from app.api.v1.crm.common import (
     lead_filters_dep,
     lead_scope,
     named_map,
+    new_assignment_stage_id,
     record_assignment,
     record_stage_change,
     require_assignable_user,
@@ -80,6 +81,17 @@ def _lead_stmt(db: Session, user: User, filters: LeadFilters):
     return apply_lead_filters(lead_scope(select(CrmLead), db, user), filters, db)
 
 
+def _leads_page(db: Session, user: User, filters: LeadFilters, page: int, page_size: int, sort: str | None, order: str) -> dict:
+    stmt = _lead_stmt(db, user, filters)
+    total = count_query(db, stmt)
+    stmt = sort_statement(stmt, CrmLead, sort, order, LEAD_SORT_FIELDS).order_by(CrmLead.id)
+    leads = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
+    result = page_dict(decorate_leads(db, leads), total, page, page_size)
+    if is_new_assignment_stage(db, filters.stage_id):
+        result["assignee_leads"] = assignee_lead_summaries(db, user, leads)
+    return result
+
+
 @router.get("/leads")
 def list_leads(
     page: int = Query(1, ge=1),
@@ -90,15 +102,22 @@ def list_leads(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission(GROUP, "view")),
 ):
-    stmt = _lead_stmt(db, user, filters)
-    total = count_query(db, stmt)
-    stmt = sort_statement(stmt, CrmLead, sort, order, LEAD_SORT_FIELDS).order_by(CrmLead.id)
-    leads = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
-    data = decorate_leads(db, leads)
-    result = page_dict(data, total, page, page_size)
-    if is_new_assignment_stage(db, filters.stage_id):
-        result["assignee_leads"] = assignee_lead_summaries(db, user, leads)
-    return result
+    return _leads_page(db, user, filters, page, page_size, sort, order)
+
+
+@router.get("/leads/new-assignment")
+def new_assignment_leads(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=200),
+    sort: str | None = None,
+    order: str = "desc",
+    filters: LeadFilters = Depends(lead_filters_dep),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(GROUP, "view")),
+):
+    """New Assignment stage leads with an assigned employee, plus each employee's visible leads."""
+    forced = filters.model_copy(update={"stage_id": new_assignment_stage_id(db)})
+    return _leads_page(db, user, forced, page, page_size, sort, order)
 
 
 @router.get("/leads/export")

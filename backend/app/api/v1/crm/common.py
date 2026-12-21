@@ -129,6 +129,19 @@ def is_new_assignment_stage(db: Session, stage_id: str | None) -> bool:
     return bool(name and name.strip().lower() == "new assignment")
 
 
+def new_assignment_stage_id(db: Session) -> str:
+    """Id of the lead stage named New Assignment; 404 when it is missing or renamed."""
+    stage_id = db.scalar(
+        select(CrmLeadStage.id)
+        .where(func.lower(func.trim(CrmLeadStage.name)) == "new assignment")
+        .order_by(CrmLeadStage.is_active.desc(), CrmLeadStage.sort_order)
+        .limit(1)
+    )
+    if not stage_id:
+        raise not_found("New Assignment stage")
+    return stage_id
+
+
 def assignee_lead_summaries(db: Session, user: User, leads: list[CrmLead]) -> dict[str, list[dict]]:
     """All visible leads assigned to each employee found on ``leads``, keyed by user id."""
     ids = sorted(

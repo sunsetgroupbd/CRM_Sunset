@@ -602,3 +602,63 @@ def test_new_assignment_stage_shows_assigned_leads_and_employee_details(client, 
     card = next(item for item in dashboard["stage_cards"] if item["stage_id"] == stage["id"])
     assert card["count"] == 1
 
+
+def test_new_assignment_dedicated_endpoint_matches_stage_filter(client, db):
+    headers = auth_headers(login(client))
+    stage = next(item for item in _lookup_options(client, headers)["lead-stages"] if item["name"] == "New Assignment")
+    other_stage = next(item for item in _lookup_options(client, headers)["lead-stages"] if item["id"] != stage["id"])
+    rep = _create_seeded_role_user(db, "dedicated.na.rep@example.com", "Dedicated Rep", "sales_executive")
+
+    assigned = _create_lead(
+        client, headers, name="Dedicated Assigned", mobile="01770000301",
+        stage_id=stage["id"], assigned_sr_id=rep.id,
+    )
+    unassigned = _create_lead(
+        client, headers, name="Dedicated Unassigned", mobile="01770000302", stage_id=stage["id"],
+    )
+    other = _create_lead(
+        client, headers, name="Dedicated Other", mobile="01770000303",
+        stage_id=other_stage["id"], assigned_sr_id=rep.id,
+    )
+
+    response = client.get("/api/v1/crm/leads/new-assignment", headers=headers, params={"page_size": 25})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    ids = {item["id"] for item in body["items"]}
+    assert assigned["id"] in ids
+    assert unassigned["id"] not in ids
+    assert other["id"] not in ids
+    assert unassigned["id"] not in {item["id"] for item in body["assignee_leads"][rep.id]}
+    assert other["id"] in {item["id"] for item in body["assignee_leads"][rep.id]}
+    row = next(item for item in body["items"] if item["id"] == assigned["id"])
+    assert row["assigned_sr_job_id"] == rep.employee.employee_code
+
+    filtered = client.get(
+        "/api/v1/crm/leads", headers=headers, params={"stage_id": stage["id"], "page_size": 25}
+    ).json()
+    assert {item["id"] for item in filtered["items"]} == ids
+
+    searched = client.get(
+        "/api/v1/crm/leads/new-assignment", headers=headers, params={"search": "Dedicated Assigned"}
+    ).json()
+    assert [item["id"] for item in searched["items"]] == [assigned["id"]]
+
+    # A stage_id query parameter cannot point the endpoint at another stage.
+    forced = client.get(
+        "/api/v1/crm/leads/new-assignment", headers=headers, params={"stage_id": other_stage["id"]}
+    ).json()
+    assert {item["id"] for item in forced["items"]} == ids
+
+
+def test_new_assignment_endpoint_needs_the_stage(client, db):
+    headers = auth_headers(login(client))
+    from sqlalchemy import select
+
+    from app.models import CrmLeadStage
+
+    stage = db.scalar(select(CrmLeadStage).where(CrmLeadStage.name == "New Assignment"))
+    stage.name = "Renamed Stage"
+    db.commit()
+    response = client.get("/api/v1/crm/leads/new-assignment", headers=headers)
+    assert response.status_code == 404, response.text
+

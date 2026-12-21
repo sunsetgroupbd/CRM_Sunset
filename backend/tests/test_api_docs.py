@@ -33,28 +33,22 @@ def test_docs_paths_are_under_api_v1_in_development(client):
         assert client.get(path).status_code == 404
 
 
-def test_docs_are_on_in_production_only_with_flag_and_credentials():
+def test_docs_are_on_in_production_with_flag_and_credentials_are_optional():
     production = _settings(environment="production")
     assert production.serve_api_docs is False
 
-    flag_only = _settings(environment="production", api_docs_enabled=True)
-    assert flag_only.serve_api_docs is False
+    enabled = _settings(environment="production", api_docs_enabled=True)
+    assert enabled.serve_api_docs is True
+    assert enabled.api_docs_credentials_set is False
 
-    credentials_only = _settings(
-        environment="production",
-        api_docs_username="docs",
-        api_docs_password="secret",
-    )
-    assert credentials_only.serve_api_docs is False
-
-    enabled = _settings(
+    protected = _settings(
         environment="production",
         api_docs_enabled=True,
         api_docs_username="docs",
         api_docs_password="secret",
     )
-    assert enabled.serve_api_docs is True
-    assert enabled.api_docs_credentials_set is True
+    assert protected.serve_api_docs is True
+    assert protected.api_docs_credentials_set is True
 
 
 def test_api_docs_require_basic_auth_when_credentials_are_set(client, monkeypatch):
