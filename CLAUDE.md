@@ -109,6 +109,8 @@ it deletes the database volume.
 - **API docs:** Swagger UI at `/api/v1/docs`, ReDoc at `/api/v1/redoc`. On by default in development;
   in production only with `API_DOCS_ENABLED=true`. If `API_DOCS_USERNAME` and `API_DOCS_PASSWORD` are
   both set, the docs paths require HTTP Basic auth; otherwise they are public.
+- **Access tokens:** `ACCESS_TOKEN_MINUTES` (default 30) controls the bearer token lifetime;
+  `0` issues non-expiring tokens (all logins), for example for a long-running developer integration.
 - **`NEXT_PUBLIC_API_URL`:** it is inlined at build time. Server routes use `API_URL=http://backend:8000/api/v1`
   inside Compose.
 - **Percentage padding:** it is measured from the parent's width. This once shrank the sidebar logo to 5px;

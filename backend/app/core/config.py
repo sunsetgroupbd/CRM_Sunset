@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_algorithm: str = "HS256"
 
+    # Access token lifetime in minutes. 0 (or less) issues non-expiring tokens.
     access_token_minutes: int = 30
     refresh_token_days: int = 7
     login_max_attempts: int = 5

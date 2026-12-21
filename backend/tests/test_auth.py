@@ -94,6 +94,17 @@ def test_health(client):
     assert response.json()["database"] == "ok"
 
 
+def test_access_token_can_be_non_expiring(client, monkeypatch):
+    from app.core.config import settings
+    from app.core.security import decode_access_token
+
+    monkeypatch.setattr(settings, "access_token_minutes", 0)
+    tokens = login(client)
+    assert tokens["expires_in"] == 0
+    assert "exp" not in decode_access_token(tokens["access_token"])
+    assert client.get("/api/v1/auth/me", headers=auth_headers(tokens)).status_code == 200
+
+
 def test_login_uses_job_id_not_email(client):
     by_email = client.post("/api/v1/auth/login", json={"job_id": "admin@example.com", "password": "AdminDemo2026"})
     assert by_email.status_code == 401

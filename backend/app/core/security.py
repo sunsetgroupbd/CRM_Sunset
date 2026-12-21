@@ -38,14 +38,16 @@ def verify_password(password: str, password_hash: str) -> bool:
 # JWT access tokens
 # --------------------------------------------------------------------------- #
 def create_access_token(user_id: str, extra: dict[str, Any] | None = None) -> tuple[str, int]:
-    expires_in = settings.access_token_minutes * 60
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "sub": user_id,
         "type": ACCESS_TOKEN_TYPE,
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(seconds=expires_in)).timestamp()),
     }
+    # ACCESS_TOKEN_MINUTES=0 (or less) issues a token with no expiry.
+    expires_in = settings.access_token_minutes * 60 if settings.access_token_minutes > 0 else 0
+    if expires_in > 0:
+        payload["exp"] = int((now + timedelta(seconds=expires_in)).timestamp())
     if extra:
         payload.update(extra)
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm), expires_in
