@@ -152,7 +152,7 @@ def export_leads(
         ("category_name", "Category"),
         ("project_name", "Interested project"),
         ("area_name", "Area"),
-        ("assigned_sr_name", "Assigned SR"),
+        ("assigned_sr_name", "Assigned SE"),
         ("assigned_cr_name", "Assigned CR"),
         ("team_name", "Team"),
         ("created_by_name", "Created by"),
@@ -208,7 +208,7 @@ def _validate_refs(db: Session, payload: LeadPayload, current: CrmLead | None = 
             continue
         if value and db.get(model, value) is None:
             raise AppError(422, f"Please choose a valid {label}.", "invalid_reference")
-    for field, label in (("assigned_sr_id", "sales representative"), ("assigned_cr_id", "customer representative")):
+    for field, label in (("assigned_sr_id", "sales executive"), ("assigned_cr_id", "customer representative")):
         if fields is not None and field not in fields:
             continue
         value = getattr(payload, field)

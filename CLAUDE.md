@@ -50,7 +50,7 @@ it deletes the database volume.
 ## Rules that must not be broken
 
 - **Visibility is enforced in the backend.** Hiding a button is never the security. The lead scope is:
-  - own = assigned SR or CR, or created by the user and unassigned;
+  - own = assigned SE or CR, or created by the user and unassigned;
   - an active team leader also sees the team's leads;
   - `view_all` sees everything.
 - **Permission matrix:** View All / View / Edit / Delete per permission group. The CRM groups are `crm`, `crm_config`,
@@ -81,6 +81,9 @@ it deletes the database volume.
   accepted. Every user keeps a linked employee. The seed creates one for any user without it: the admin gets
   `ADMIN_JOB_ID` (default `ADMIN`), others the next `YYYYNNNN`. "Employee code" is called Job ID everywhere.
   Employees also hold experience (years) and a yearly sales target / collection table.
+- **Employee JSON import:** `python -m app.employee_import <file> [--apply]` (`-` reads stdin) validates
+  mandatory BD mobiles, matches by Job ID and name, adds missing employees and fills only missing
+  details on existing ones (job IDs, phones, joining date, department, designation). Dry-run by default.
 - **Call-log sync (phone app):** `POST /crm/call-sync/match` (which numbers are leads the user can see) and
   `POST /crm/call-sync` (save calls on the matching lead, source `app`, once per device call id; other numbers are
   ignored). Calls show Connected / Not connected; call reports have Connected and Not connected counts. API doc:

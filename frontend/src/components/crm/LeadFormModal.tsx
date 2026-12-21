@@ -360,7 +360,7 @@ export function LeadFormModal({
               options={lookupsReady.stages}
             />
             <Select
-              label="Assigned sales representative"
+              label="Assigned sales executive"
               value={form.assigned_sr_id}
               onChange={(event) => update("assigned_sr_id", event.target.value)}
               options={userOptions(users, "Unassigned")}

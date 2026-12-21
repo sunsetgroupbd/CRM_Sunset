@@ -75,7 +75,7 @@ TEMPLATE_COLUMNS = [
     "Lead Category",
     "Area",
     "Interested Project",
-    "Assigned SR",
+    "Assigned SE",
     "Assigned CR",
     "Stage",
     "Date",
@@ -99,6 +99,7 @@ COLUMN_KEYS = {
     "area": "area",
     "interested project": "project",
     "project": "project",
+    "assigned se": "assigned_sr",
     "assigned sr": "assigned_sr",
     "assigned cr": "assigned_cr",
     "stage": "stage",
@@ -440,10 +441,10 @@ def evaluate(
         if defaults.fixed_sr_id:
             sr_id = defaults.fixed_sr_id
         else:
-            sr_id = user_lookup("assigned_sr", "Assigned SR") or defaults.assign_user_id
+            sr_id = user_lookup("assigned_sr", "Assigned SE") or defaults.assign_user_id
         cr_id = user_lookup("assigned_cr", "Assigned CR")
         if sr_id and sr_id not in assignable_ids:
-            problems.append("Assigned SR has no mobile number, so leads cannot be assigned")
+            problems.append("Assigned SE has no mobile number, so leads cannot be assigned")
         if cr_id and cr_id not in assignable_ids:
             problems.append("Assigned CR has no mobile number, so leads cannot be assigned")
 

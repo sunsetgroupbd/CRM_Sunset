@@ -517,7 +517,7 @@ function RebalancePanel({
               value={role}
               onChange={(event) => onRoleChange(event.target.value as "sr" | "cr")}
               options={[
-                { value: "sr", label: "Sales Executive (SR)" },
+                { value: "sr", label: "Sales Executive (SE)" },
                 { value: "cr", label: "Customer Representative (CR)" },
               ]}
             />

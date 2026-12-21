@@ -105,7 +105,7 @@ function TransferHistory() {
     {
       key: "role",
       header: "Role",
-      render: (row) => <span className="text-sm uppercase">{row.assignment_role ?? "sr"}</span>,
+      render: (row) => <span className="text-sm uppercase">{(row.assignment_role ?? "sr") === "sr" ? "SE" : "CR"}</span>,
     },
     {
       key: "type",
@@ -209,8 +209,8 @@ function TransferHistory() {
             value={draft.role}
             onChange={(event) => setDraft({ ...draft, role: event.target.value })}
             options={[
-              { value: "", label: "SR and CR" },
-              { value: "sr", label: "Sales representative (SR)" },
+              { value: "", label: "SE and CR" },
+              { value: "sr", label: "Sales Executive (SE)" },
               { value: "cr", label: "Customer representative (CR)" },
             ]}
           />

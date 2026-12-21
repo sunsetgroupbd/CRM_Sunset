@@ -48,7 +48,7 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
 - **Roles:** the 7 roles from the owner's document (Super Admin, Admin, CRM Admin, CRM User,
   Sales Executive, Team Leader, Customer Representative). Permission matrix View All / View / Edit /
   Delete per group: `crm`, `crm_config`, `crm_reports`, `crm_sold`, `crm_import`, `crm_facebook`.
-- **Visibility enforced in the backend:** own leads (assigned SR/CR, or created and unassigned),
+- **Visibility enforced in the backend:** own leads (assigned SE/CR, or created and unassigned),
   active team leader also sees the team's leads, `view_all` sees everything.
 
 ### Part B — Leads and follow-ups

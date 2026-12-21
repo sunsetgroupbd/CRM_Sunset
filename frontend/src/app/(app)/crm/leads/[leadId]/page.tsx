@@ -281,7 +281,7 @@ export default function LeadDetailPage() {
                   {lead.stage_probability !== null && <span className="text-xs text-muted">{lead.stage_probability}% probability</span>}
                 </div>
                 <p className="mt-1 text-sm text-muted">
-                  SR: {lead.assigned_sr_name ?? "Unassigned"} · CR: {lead.assigned_cr_name ?? "Unassigned"}
+                  SE: {lead.assigned_sr_name ?? "Unassigned"} · CR: {lead.assigned_cr_name ?? "Unassigned"}
                 </p>
                 <p className="text-sm text-muted">{lead.organization ?? "No organization"}{lead.designation ? ` · ${lead.designation}` : ""}</p>
                 <div className="mt-2 flex flex-wrap gap-2 text-sm">
@@ -786,7 +786,7 @@ export default function LeadDetailPage() {
                       <span className="font-semibold">{item.to_user_name ?? "Unassigned"}</span>
                     </div>
                     <p className="text-xs text-muted">
-                      {titleCase(item.assignment_type)} · {(item.assignment_role ?? "sr").toUpperCase()} · {formatUtcDateTime(item.created_at)} · {item.created_by_name ?? "System"}
+                      {titleCase(item.assignment_type)} · {(item.assignment_role ?? "sr") === "sr" ? "SE" : "CR"} · {formatUtcDateTime(item.created_at)} · {item.created_by_name ?? "System"}
                       {item.note ? ` · ${item.note}` : ""}
                     </p>
                   </li>

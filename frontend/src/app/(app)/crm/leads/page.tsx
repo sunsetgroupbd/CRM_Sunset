@@ -73,7 +73,7 @@ const FILTER_LABELS: Record<FilterKey, string> = {
   lead_type: "Lead type",
   source_id: "Source",
   category_id: "Category",
-  sr_id: "SR",
+  sr_id: "SE",
   cr_id: "CR",
   team_id: "Team",
   area_id: "Area",
@@ -338,7 +338,7 @@ function LeadsWorkspace() {
     },
     {
       key: "assigned_sr_name",
-      header: "SR",
+      header: "SE",
       render: (row) => (
         <div>
           <p className="text-sm text-ink">{row.assigned_sr_name ?? "Unassigned"}</p>
@@ -722,7 +722,7 @@ function LeadsWorkspace() {
           <Select label="Source" value={draft.source_id} onChange={(event) => setDraft({ ...draft, source_id: event.target.value })} options={toOptions(lookups["lead-sources"], "Any source")} />
           <Select label="Campaign" value={draft.campaign_id} onChange={(event) => setDraft({ ...draft, campaign_id: event.target.value })} options={toOptions(lookups.campaigns, "Any campaign")} />
           <Select label="Category" value={draft.category_id} onChange={(event) => setDraft({ ...draft, category_id: event.target.value })} options={toOptions(lookups["lead-categories"], "Any category")} />
-          <Select label="Sales representative (SR)" value={draft.sr_id} onChange={(event) => setDraft({ ...draft, sr_id: event.target.value })} options={userOptions(users, "Anyone")} />
+          <Select label="Sales Executive (SE)" value={draft.sr_id} onChange={(event) => setDraft({ ...draft, sr_id: event.target.value })} options={userOptions(users, "Anyone")} />
           <Select label="Customer representative (CR)" value={draft.cr_id} onChange={(event) => setDraft({ ...draft, cr_id: event.target.value })} options={userOptions(users, "Anyone")} />
           <Select label="Team" value={draft.team_id} onChange={(event) => setDraft({ ...draft, team_id: event.target.value })} options={[{ value: "", label: "Any team" }, ...teams.map((team) => ({ value: team.id, label: team.name }))]} />
           <Select label="Area" value={draft.area_id} onChange={(event) => setDraft({ ...draft, area_id: event.target.value })} options={toOptions(lookups.areas, "Any area")} />
@@ -1012,7 +1012,7 @@ function MobileLeadList({
               ) : (
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                 <div>
-                  <dt className="font-semibold uppercase tracking-wide text-muted">SR</dt>
+                  <dt className="font-semibold uppercase tracking-wide text-muted">SE</dt>
                   <dd className="text-ink">{row.assigned_sr_name ?? "Unassigned"}</dd>
                 </div>
                 <div>

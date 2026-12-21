@@ -224,7 +224,7 @@ export function LeadBulkModal({ kind, target, count, users, onClose, onDone, onE
             value={role}
             onChange={(event) => setRole(event.target.value as "sr" | "cr")}
             options={[
-              { value: "sr", label: "Sales representative (SR)" },
+              { value: "sr", label: "Sales Executive (SE)" },
               { value: "cr", label: "Customer representative (CR)" },
             ]}
           />
@@ -245,7 +245,7 @@ export function LeadBulkModal({ kind, target, count, users, onClose, onDone, onE
             value={role}
             onChange={(event) => setRole(event.target.value as "sr" | "cr")}
             options={[
-              { value: "sr", label: "Sales representatives (SR)" },
+              { value: "sr", label: "Sales Executives (SE)" },
               { value: "cr", label: "Customer representatives (CR)" },
             ]}
           />
