@@ -77,6 +77,7 @@ it deletes the database volume.
 
 ## Other behaviour to know
 
+- **My account:** every signed-in user can open `/account` from the profile menu to see their own details (read-only) and upload, change or remove their profile picture (`/auth/me/avatar`). No other account field can be edited by the user.
 - **Job ID:** users sign in with the Job ID of their linked employee (case-insensitive) plus password; email is not
   accepted. Every user keeps a linked employee. The seed creates one for any user without it: the admin gets
   `ADMIN_JOB_ID` (default `ADMIN`), others the next `YYYYNNNN`. "Employee code" is called Job ID everywhere.

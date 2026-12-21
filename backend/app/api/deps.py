@@ -8,6 +8,7 @@ from app.core.permissions import ensure_permission, get_permissions
 from app.core.security import decode_access_token
 from app.models import Module, User
 from app.schemas.auth import UserMe
+from app.services.account import has_avatar
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -50,4 +51,5 @@ def me_payload(db: Session, user: User) -> UserMe:
         status=user.status,
         permissions=permissions,
         modules=[row[0] for row in enabled_modules],
+        has_avatar=has_avatar(db, user.id),
     )

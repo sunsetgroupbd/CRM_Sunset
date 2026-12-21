@@ -6,20 +6,31 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
-import { ApiError, setAccessToken, setUnauthorizedHandler } from "@/lib/api";
+import {
+  ApiError,
+  api,
+  apiDownload,
+  setAccessToken,
+  setUnauthorizedHandler,
+} from "@/lib/api";
 import type { PermissionAction, UserMe } from "@/lib/types";
 
 interface AuthContextValue {
   user: UserMe | null;
   loading: boolean;
+  avatarUrl: string | null;
   login: (jobId: string, password: string) => Promise<UserMe>;
   logout: () => Promise<void>;
   can: (group: string, action: PermissionAction) => boolean;
   refreshUser: () => Promise<void>;
+  refreshAvatar: () => Promise<void>;
+  uploadAvatar: (file: File) => Promise<void>;
+  removeAvatar: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -34,6 +45,30 @@ interface AuthResponse {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserMe | null>(null);
   const [loading, setLoading] = useState(true);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const avatarObjectUrl = useRef<string | null>(null);
+
+  const replaceAvatarUrl = useCallback((next: string | null) => {
+    if (avatarObjectUrl.current) {
+      URL.revokeObjectURL(avatarObjectUrl.current);
+      avatarObjectUrl.current = null;
+    }
+    if (next) avatarObjectUrl.current = next;
+    setAvatarUrl(next);
+  }, []);
+
+  const refreshAvatar = useCallback(async () => {
+    try {
+      const blob = await apiDownload("/auth/me/avatar");
+      replaceAvatarUrl(URL.createObjectURL(blob));
+    } catch {
+      replaceAvatarUrl(null);
+    }
+  }, [replaceAvatarUrl]);
+
+  useEffect(() => () => {
+    if (avatarObjectUrl.current) URL.revokeObjectURL(avatarObjectUrl.current);
+  }, []);
 
   const bootstrap = useCallback(async () => {
     try {
@@ -65,6 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void bootstrap();
     return () => setUnauthorizedHandler(null);
   }, [bootstrap]);
+
+  useEffect(() => {
+    if (user?.has_avatar) {
+      void refreshAvatar();
+    } else {
+      replaceAvatarUrl(null);
+    }
+  }, [user?.id, user?.has_avatar, refreshAvatar, replaceAvatarUrl]);
 
   const login = useCallback(async (jobId: string, password: string) => {
     const response = await fetch("/api/auth/login", {
@@ -116,6 +159,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await bootstrap();
   }, [bootstrap]);
 
+  const uploadAvatar = useCallback(
+    async (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      const updated = await api.upload<UserMe>("/auth/me/avatar", form);
+      setUser(updated);
+      await refreshAvatar();
+    },
+    [refreshAvatar],
+  );
+
+  const removeAvatar = useCallback(async () => {
+    const updated = await api.delete<UserMe>("/auth/me/avatar");
+    setUser(updated);
+    replaceAvatarUrl(null);
+  }, [replaceAvatarUrl]);
+
   const can = useCallback(
     (group: string, action: PermissionAction) => {
       const flags = user?.permissions?.[group];
@@ -128,8 +188,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, can, refreshUser }),
-    [user, loading, login, logout, can, refreshUser],
+    () => ({
+      user,
+      loading,
+      avatarUrl,
+      login,
+      logout,
+      can,
+      refreshUser,
+      refreshAvatar,
+      uploadAvatar,
+      removeAvatar,
+    }),
+    [user, loading, avatarUrl, login, logout, can, refreshUser, refreshAvatar, uploadAvatar, removeAvatar],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

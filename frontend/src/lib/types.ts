@@ -20,6 +20,39 @@ export interface UserMe {
   status: string;
   permissions: PermissionMap;
   modules: string[];
+  has_avatar?: boolean;
+}
+
+export interface AccountEmployee {
+  employee_code: string;
+  full_name: string;
+  phone: string | null;
+  email: string | null;
+  department: string | null;
+  designation: string | null;
+  branch: string | null;
+  joining_date: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  address: string | null;
+  total_experience_years: number | null;
+  real_estate_experience_years: number | null;
+  basic_salary: number;
+  status: string;
+}
+
+export interface AccountInfo {
+  id: string;
+  name: string;
+  email: string;
+  job_id: string | null;
+  role_name: string;
+  status: string;
+  branch: string | null;
+  last_login_at: string | null;
+  created_at: string;
+  has_avatar: boolean;
+  employee: AccountEmployee | null;
 }
 
 export interface Page<T> {

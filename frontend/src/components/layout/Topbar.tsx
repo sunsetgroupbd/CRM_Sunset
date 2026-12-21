@@ -176,7 +176,7 @@ function NotificationBell() {
 }
 
 function ProfileMenu() {
-  const { user, logout } = useAuth();
+  const { user, logout, avatarUrl } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
 
@@ -190,7 +190,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-haspopup="true"
       >
-        <Avatar name={user?.name} size="sm" />
+        <Avatar name={user?.name} src={avatarUrl} size="sm" />
         <span className="hidden max-w-36 text-left md:block">
           <span className="block truncate text-sm font-semibold text-ink">{user?.name}</span>
           <span className="block truncate text-xs text-muted">{user?.role_name}</span>
@@ -208,12 +208,12 @@ function ProfileMenu() {
           </div>
           <div className="p-1.5">
             <Link
-              href="/settings"
+              href="/account"
               onClick={() => setOpen(false)}
               className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-ink hover:bg-background"
             >
               <UserCircle2 className="h-4 w-4 text-muted" aria-hidden="true" />
-              My account area
+              My account
             </Link>
             {user && canViewSettings(user) && (
               <Link

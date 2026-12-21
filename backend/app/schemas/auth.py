@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import EmailStr, Field, field_validator
 
@@ -29,6 +29,39 @@ class UserMe(ORMModel):
     permissions: dict[str, PermissionFlags]
     modules: list[str]
     password_reset_required: bool = False
+    has_avatar: bool = False
+
+
+class AccountEmployeeOut(ORMModel):
+    employee_code: str
+    full_name: str
+    phone: str | None = None
+    email: str | None = None
+    department: str | None = None
+    designation: str | None = None
+    branch: str | None = None
+    joining_date: date | None = None
+    date_of_birth: date | None = None
+    gender: str | None = None
+    address: str | None = None
+    total_experience_years: float | None = None
+    real_estate_experience_years: float | None = None
+    basic_salary: float = 0
+    status: str
+
+
+class AccountOut(ORMModel):
+    id: str
+    name: str
+    email: EmailStr
+    job_id: str | None = None
+    role_name: str
+    status: str
+    branch: str | None = None
+    last_login_at: datetime | None = None
+    created_at: datetime
+    has_avatar: bool = False
+    employee: AccountEmployeeOut | None = None
 
 
 class TokenResponse(ORMModel):

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,10 +21,21 @@ from app.core.security import (
     verify_password,
 )
 from app.services import supabase_auth
+from app.services.account import (
+    avatar_file_path,
+    delete_avatar,
+    get_avatar_attachment,
+    has_avatar,
+    read_avatar_upload,
+    save_avatar,
+    unlink_avatar_files,
+)
 from app.services.employees import find_employee_by_code
 from app.services.supabase_users import create_crm_user
 from app.models import Employee, PasswordResetToken, RefreshToken, User
 from app.schemas.auth import (
+    AccountEmployeeOut,
+    AccountOut,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
@@ -278,4 +290,122 @@ def reset_password(payload: ResetPasswordRequest, request: Request, db: Session 
 
 @router.get("/me", response_model=UserMe)
 def me(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return me_payload(db, current_user)
+
+
+@router.get("/me/account", response_model=AccountOut)
+def my_account(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Read-only details of the signed-in user and their linked employee record."""
+    employee = current_user.employee
+    branch = current_user.branch or (employee.branch if employee is not None else None)
+    employee_payload: AccountEmployeeOut | None = None
+    if employee is not None:
+        employee_payload = AccountEmployeeOut(
+            employee_code=employee.employee_code,
+            full_name=employee.full_name,
+            phone=employee.phone,
+            email=employee.email,
+            department=employee.department.name if employee.department else None,
+            designation=employee.designation.name if employee.designation else None,
+            branch=branch.name if branch else None,
+            joining_date=employee.joining_date,
+            date_of_birth=employee.date_of_birth,
+            gender=employee.gender,
+            address=employee.address,
+            total_experience_years=(
+                float(employee.total_experience_years)
+                if employee.total_experience_years is not None
+                else None
+            ),
+            real_estate_experience_years=(
+                float(employee.real_estate_experience_years)
+                if employee.real_estate_experience_years is not None
+                else None
+            ),
+            basic_salary=float(employee.basic_salary or 0),
+            status=employee.status,
+        )
+    return AccountOut(
+        id=current_user.id,
+        name=current_user.name,
+        email=current_user.email,
+        job_id=current_user.job_id,
+        role_name=current_user.role.name if current_user.role else "",
+        status=current_user.status,
+        branch=branch.name if branch else None,
+        last_login_at=current_user.last_login_at,
+        created_at=current_user.created_at,
+        has_avatar=has_avatar(db, current_user.id),
+        employee=employee_payload,
+    )
+
+
+@router.get("/me/avatar")
+def my_avatar(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    attachment = get_avatar_attachment(db, current_user.id)
+    if attachment is None:
+        raise AppError(404, "No profile picture uploaded.", "not_found")
+    path = avatar_file_path(attachment.stored_name)
+    if not path.exists():
+        raise AppError(404, "The profile picture file is missing. Please upload it again.", "file_missing")
+    return FileResponse(
+        path,
+        media_type=attachment.mime_type,
+        headers={"Cache-Control": "private, no-cache"},
+    )
+
+
+@router.post("/me/avatar", response_model=UserMe)
+async def upload_my_avatar(
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    old_names: list[str] = []
+    new_name: str | None = None
+    try:
+        data = await read_avatar_upload(file)
+        attachment, old_names = save_avatar(db, current_user.id, file, data)
+        new_name = attachment.stored_name
+        record_audit(
+            db,
+            current_user.id,
+            "update",
+            "user_avatar",
+            current_user.id,
+            new_values={"filename": attachment.filename, "size_bytes": attachment.size_bytes},
+            request=request,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        if new_name:
+            unlink_avatar_files([new_name])
+        raise
+    finally:
+        await file.close()
+    unlink_avatar_files(old_names)
+    db.refresh(current_user)
+    return me_payload(db, current_user)
+
+
+@router.delete("/me/avatar", response_model=UserMe)
+def delete_my_avatar(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    old_names = delete_avatar(db, current_user.id)
+    if old_names:
+        record_audit(
+            db,
+            current_user.id,
+            "delete",
+            "user_avatar",
+            current_user.id,
+            request=request,
+        )
+        db.commit()
+        unlink_avatar_files(old_names)
     return me_payload(db, current_user)
