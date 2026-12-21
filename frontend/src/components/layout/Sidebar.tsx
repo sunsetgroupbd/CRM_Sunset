@@ -77,7 +77,7 @@ export function SidebarContent({
   const navItems = visibleNav(user);
 
   return (
-    <div className="flex h-full flex-col bg-primary text-white">
+    <div className="flex h-full flex-col bg-sidebar text-white">
       <div className={cn("flex min-h-16 items-center gap-2.5 border-b border-white/10 px-4", collapsed && "justify-center px-2")}>
         <LogoMark className="h-9 w-9" variant="light" />
         {!collapsed && (
@@ -142,7 +142,7 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
-      <div className="absolute inset-0 bg-ink/50" aria-hidden="true" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/50" aria-hidden="true" onClick={onClose} />
       <div className="safe-bottom absolute inset-y-0 left-0 w-[290px] max-w-[85%] shadow-pop">
         <SidebarContent collapsed={false} onNavigate={onClose} onCloseMobile={onClose} />
       </div>

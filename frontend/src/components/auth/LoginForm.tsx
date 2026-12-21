@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { BrandLogo } from "@/components/brand/LogoMark";
 import { Button } from "@/components/ui/Button";
 import { Input, PasswordInput } from "@/components/ui/Input";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ApiError } from "@/lib/api";
 
 export function LoginForm({ nextPath }: { nextPath?: string }) {
@@ -60,7 +61,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
   return (
     <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       {/* Brand panel: a header band on phones, the left half on large screens. */}
-      <section className="relative overflow-hidden bg-primary px-6 pb-16 pt-10 text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:px-14 lg:py-12">
+      <section className="relative overflow-hidden bg-sidebar px-6 pb-16 pt-10 text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:px-14 lg:py-12">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="absolute -bottom-40 -left-32 h-[28rem] w-[28rem] rounded-full bg-accent/25 blur-3xl" />
           <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
@@ -92,8 +93,13 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       {/* Sign-in form */}
       <main className="relative -mt-8 flex flex-1 items-start justify-center px-4 pb-10 lg:mt-0 lg:items-center lg:px-10">
         <div className="w-full max-w-md rounded-3xl bg-surface p-6 shadow-card ring-1 ring-black/5 sm:p-8 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0">
-          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Welcome back</h1>
-          <p className="mt-1.5 text-sm text-muted">Sign in to continue.</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Welcome back</h1>
+              <p className="mt-1.5 text-sm text-muted">Sign in to continue.</p>
+            </div>
+            <ThemeToggle className="-mr-2 -mt-2" />
+          </div>
 
           {error && (
             <div

@@ -98,6 +98,7 @@ it deletes the database volume.
 
 - **Design:** navy sidebar (`--color-primary` #12355B) with orange accent (#F97316). The owner rejected a
   light stone/slate restyle ("V1 is better"), so keep this look unless asked.
+- **Theme:** light by default; the moon/sun button in the top bar, profile menu and login page switches to dark mode. The choice is saved in `localStorage` (`sunset.theme`); colours come from CSS variables in `app/globals.css`.
 - **Left sidebar:** lists Dashboard plus the CRM sections directly, grouped Sales / Marketing / Manage
   (`components/layout/navigation.tsx`). There is no separate "CRM" menu item or CRM tab bar.
   CRM Setup lives inside Settings.

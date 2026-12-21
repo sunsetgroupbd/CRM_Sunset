@@ -6,9 +6,11 @@ import {
   ChevronDown,
   LogOut,
   Menu,
+  Moon,
   Plus,
   Search,
   Settings,
+  Sun,
   UserCircle2,
   X,
 } from "lucide-react";
@@ -18,7 +20,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { canViewSettings, useAuth } from "@/components/auth/AuthProvider";
 import { LogoMark } from "@/components/brand/LogoMark";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import { Avatar } from "@/components/ui/Avatar";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -177,6 +181,7 @@ function NotificationBell() {
 
 function ProfileMenu() {
   const { user, logout, avatarUrl } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
 
@@ -225,6 +230,21 @@ function ProfileMenu() {
                 Settings
               </Link>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                toggleTheme();
+                setOpen(false);
+              }}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-ink hover:bg-background"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4 text-muted" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 text-muted" aria-hidden="true" />
+              )}
+              {theme === "dark" ? "Light mode" : "Dark mode"}
+            </button>
             <button
               type="button"
               onClick={() => void logout()}
@@ -392,6 +412,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             {mobileSearch ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
           </button>
           )}
+          <ThemeToggle />
           <NotificationBell />
           <ProfileMenu />
         </div>

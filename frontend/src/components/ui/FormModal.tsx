@@ -95,7 +95,7 @@ export function FormModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-4">
       <div
-        className="absolute inset-0 bg-ink/50"
+        className="absolute inset-0 bg-black/50"
         aria-hidden="true"
         onClick={() => {
           if (!busy) onClose();

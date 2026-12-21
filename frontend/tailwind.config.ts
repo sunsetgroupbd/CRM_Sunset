@@ -2,6 +2,7 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
@@ -9,6 +10,7 @@ const config: Config = {
           DEFAULT: "var(--color-primary)",
           hover: "var(--color-primary-hover)",
         },
+        sidebar: "var(--color-sidebar)",
         accent: {
           DEFAULT: "var(--color-accent)",
           soft: "var(--color-accent-soft)",
@@ -56,8 +58,8 @@ const config: Config = {
         table: ["14px", { lineHeight: "1.45" }],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(23, 32, 42, 0.06)",
-        pop: "0 12px 32px rgba(23, 32, 42, 0.16)",
+        card: "var(--shadow-card)",
+        pop: "var(--shadow-pop)",
       },
       screens: {
         xs: "390px",

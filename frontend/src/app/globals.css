@@ -1,6 +1,8 @@
 :root {
+  color-scheme: light;
   --color-primary: #12355b;
   --color-primary-hover: #0e2a47;
+  --color-sidebar: #12355b;
   --color-accent: #f97316;
   --color-accent-soft: #fff2e8;
   --color-background: #f6f7f9;
@@ -17,6 +19,38 @@
   --color-info: #2563eb;
   --color-info-soft: #eff6ff;
   --color-neutral-soft: #f2f4f7;
+  --shadow-card: 0 1px 2px rgba(23, 32, 42, 0.06);
+  --shadow-pop: 0 12px 32px rgba(23, 32, 42, 0.16);
+  --scrollbar-thumb: #c4c9d1;
+  --scrollbar-thumb-hover: #98a2b3;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-primary: #2b6298;
+  --color-primary-hover: #3773ad;
+  --color-primary-text: #7db7f0;
+  --color-sidebar: #12355b;
+  --color-accent: #fb923c;
+  --color-accent-soft: #3a2416;
+  --color-background: #0b1220;
+  --color-surface: #131d2e;
+  --color-text: #e7eef8;
+  --color-muted: #98a7bb;
+  --color-border: #27364b;
+  --color-success: #4ade80;
+  --color-success-soft: #112a1f;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #32260f;
+  --color-danger: #f87171;
+  --color-danger-soft: #331a1d;
+  --color-info: #60a5fa;
+  --color-info-soft: #16243d;
+  --color-neutral-soft: #1b283b;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --scrollbar-thumb: #3b4c63;
+  --scrollbar-thumb-hover: #566b87;
 }
 
 @tailwind base;
@@ -64,14 +98,14 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background-color: #c4c9d1;
+    background-color: var(--scrollbar-thumb);
     border: 2px solid transparent;
     border-radius: 999px;
     background-clip: padding-box;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: #98a2b3;
+    background-color: var(--scrollbar-thumb-hover);
   }
 
   ::-webkit-scrollbar-corner {
@@ -81,6 +115,10 @@
   input[type="date"]::-webkit-calendar-picker-indicator {
     cursor: pointer;
     opacity: 0.7;
+  }
+
+  .dark input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
   }
 }
 
@@ -118,6 +156,12 @@
   }
 }
 
+@layer utilities {
+  .dark .text-primary {
+    color: var(--color-primary-text);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -134,7 +178,7 @@
 @supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
-    scrollbar-color: #c4c9d1 transparent;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
   .scrollbar-dark {
