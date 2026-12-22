@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 from app.core.permissions import get_permissions
 from app.models import (
     ApprovalWorkflow,
+    CrmCampaign,
     DocumentSequence,
     Module,
     PermissionGroup,
@@ -43,6 +44,20 @@ def test_seed_is_idempotent(db):
     seed(db)
     assert db.scalar(select(func.count(RolePermission.id))) == first
     assert db.scalar(select(func.count(User.id))) == 1
+
+
+def test_seed_renames_old_default_campaign(db):
+    from app.seed import seed
+
+    campaign = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair Campaign"))
+    assert campaign is not None
+    campaign.name = "Facebook Lead Form"
+    campaign_id = campaign.id
+    db.commit()
+    seed(db)
+    db.expire_all()
+    assert db.get(CrmCampaign, campaign_id).name == "Fair Campaign"
+    assert db.scalar(select(func.count(CrmCampaign.id)).where(CrmCampaign.name == "Facebook Lead Form")) == 0
 
 
 def test_seed_removes_unused_non_crm_setup_from_older_installs(db):

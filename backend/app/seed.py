@@ -273,7 +273,10 @@ CRM_MASTERS = [
 
 # Projects are the company's real projects: they are added in CRM Settings, never seeded.
 CRM_PROJECTS: list[str] = []
-CRM_CAMPAIGNS = ["Facebook Lead Form"]
+CRM_CAMPAIGNS = ["Fair Campaign"]
+# Earlier seeds named the default campaign "Facebook Lead Form"; keep the row
+# (and any leads that use it) and rename it in place.
+RENAMED_CAMPAIGNS = {"Facebook Lead Form": "Fair Campaign"}
 # Sample rows that earlier seeds created. They are removed when nothing uses them.
 OLD_SAMPLE_PROJECTS = ["Sunset Project One", "Sunset Green Valley", "Sunset Lake View"]
 OLD_SAMPLE_CAMPAIGNS = ["Eid Campaign", "Winter Campaign"]
@@ -304,6 +307,17 @@ def _get_or_create(db: Session, model, defaults: dict, **filters):
         db.add(row)
         db.flush()
     return row
+
+
+def _rename_campaigns(session: Session) -> None:
+    for old_name, new_name in RENAMED_CAMPAIGNS.items():
+        old = session.scalar(select(CrmCampaign).where(CrmCampaign.name == old_name))
+        if old is None:
+            continue
+        existing = session.scalar(select(CrmCampaign.id).where(CrmCampaign.name == new_name))
+        if existing is None:
+            old.name = new_name
+    session.flush()
 
 
 def _remove_unused_samples(session: Session) -> None:
@@ -578,6 +592,7 @@ def seed(db: Session | None = None) -> dict:
         for index, name in enumerate(CRM_PROJECTS, start=1):
             _get_or_create(session, CrmProjectLookup, {"sort_order": index * 10, "is_active": True}, name=name)
 
+        _rename_campaigns(session)
         for index, name in enumerate(CRM_CAMPAIGNS, start=1):
             _get_or_create(session, CrmCampaign, {"sort_order": index * 10, "is_active": True}, name=name)
 
