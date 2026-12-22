@@ -6,6 +6,7 @@ from app.models import (
     CrmCampaign,
     CrmFbLead,
     CrmLead,
+    CrmLeadSource,
     DocumentSequence,
     Module,
     PermissionGroup,
@@ -79,8 +80,12 @@ def test_seed_merges_old_campaign_into_existing_fair_campaign(db):
     from app.seed import seed
 
     fair = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair Campaign"))
+    lead_source = db.scalar(select(CrmLeadSource).where(CrmLeadSource.name == "Lead Fair"))
     old = CrmCampaign(name="  facebook lead form  ", sort_order=999)
     db.add(old)
+    db.flush()
+    shimanto = CrmCampaign(name="Shimanto", source_id=lead_source.id, sort_order=0)
+    db.add(shimanto)
     db.flush()
     lead = CrmLead(
         lead_code="L900001",
@@ -91,17 +96,24 @@ def test_seed_merges_old_campaign_into_existing_fair_campaign(db):
     fb_lead = CrmFbLead(
         external_id="fb-old-campaign",
         name="Old FB Lead",
-        campaign_id=old.id,
+        campaign_id=shimanto.id,
     )
     db.add_all([lead, fb_lead])
     db.flush()
-    old_id, lead_id, fb_lead_id = old.id, lead.id, fb_lead.id
+    old_id, shimanto_id, lead_id, fb_lead_id = old.id, shimanto.id, lead.id, fb_lead.id
     db.commit()
 
     seed(db)
     db.expire_all()
+    fair_id = fair.id
+    fair = db.get(CrmCampaign, shimanto_id)
+    assert fair is not None
+    assert fair.name == "Fair Campaign"
+    assert db.get(CrmCampaign, fair_id) is None
     assert db.get(CrmCampaign, old_id) is None
     assert db.scalar(select(func.count(CrmCampaign.id)).where(CrmCampaign.name == "Fair Campaign")) == 1
+    assert fair.source_id == lead_source.id
+    assert fair.sort_order == 0
     assert db.get(CrmLead, lead_id).campaign_id == fair.id
     assert db.get(CrmFbLead, fb_lead_id).campaign_id == fair.id
 

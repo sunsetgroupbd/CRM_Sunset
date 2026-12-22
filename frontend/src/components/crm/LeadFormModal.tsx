@@ -69,14 +69,25 @@ export function LeadFormModal({
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
+  const defaultCampaignId = useMemo(
+    () =>
+      (lookups.campaigns ?? []).find(
+        (item) => item.name.trim().replace(/\s+/g, " ").toLowerCase() === "fair campaign",
+      )?.id ?? "",
+    [lookups.campaigns],
+  );
+
   useEffect(() => {
     if (!open) return;
     const next = initialForm(lead);
-    if (!lead && defaultStageId) next.stage_id = defaultStageId;
+    if (!lead) {
+      if (defaultStageId) next.stage_id = defaultStageId;
+      if (!next.campaign_id && defaultCampaignId) next.campaign_id = defaultCampaignId;
+    }
     setForm(next);
     setErrors({});
     setDuplicate(null);
-  }, [open, lead, defaultStageId]);
+  }, [open, lead, defaultStageId, defaultCampaignId]);
 
   // Live duplicate-mobile warning while the user types a complete number.
   useEffect(() => {

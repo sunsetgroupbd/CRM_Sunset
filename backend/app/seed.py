@@ -280,6 +280,7 @@ CRM_CAMPAIGNS = ["Fair Campaign"]
 RENAMED_CAMPAIGNS = {
     "Facebook Lead Form": "Fair Campaign",
     "Fair campaign name": "Fair Campaign",
+    "Shimanto": "Fair Campaign",
 }
 # Sample rows that earlier seeds created. They are removed when nothing uses them.
 OLD_SAMPLE_PROJECTS = ["Sunset Project One", "Sunset Green Valley", "Sunset Lake View"]
@@ -314,6 +315,11 @@ def _get_or_create(db: Session, model, defaults: dict, **filters):
 
 
 def _merge_campaign(session: Session, old: CrmCampaign, target: CrmCampaign) -> None:
+    for field in ("source_id", "facebook_form_id", "description"):
+        if getattr(target, field) is None and getattr(old, field) is not None:
+            setattr(target, field, getattr(old, field))
+    if old.sort_order < target.sort_order:
+        target.sort_order = old.sort_order
     session.execute(update(CrmLead).where(CrmLead.campaign_id == old.id).values(campaign_id=target.id))
     session.execute(update(CrmFbLead).where(CrmFbLead.campaign_id == old.id).values(campaign_id=target.id))
     session.delete(old)
@@ -329,15 +335,18 @@ def _rename_campaigns(session: Session) -> None:
         target = session.scalar(
             select(CrmCampaign).where(func.lower(func.trim(CrmCampaign.name)) == new_name.strip().lower())
         )
-        if target is None:
-            target = old_rows[0]
-            old_rows = old_rows[1:]
-        if target.name != new_name:
-            target.name = new_name
-        for old in old_rows:
-            _merge_campaign(session, old, target)
+        # Keep the existing old-name row (its links, source and order) and fold
+        # any duplicate Fair Campaign row into it.
+        keep = old_rows[0]
+        extras = list(old_rows[1:])
+        if target is not None and target.id != keep.id:
+            extras.append(target)
+        for other in extras:
+            _merge_campaign(session, other, keep)
+        if keep.name != new_name:
+            keep.name = new_name
         print(f"Campaign {old_name!r} -> {new_name!r}")
-    session.flush()
+        session.flush()
 
 
 def _remove_unused_samples(session: Session) -> None:
