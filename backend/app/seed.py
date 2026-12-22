@@ -9,7 +9,7 @@ is ever hardcoded in the repository.
 
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -275,8 +275,12 @@ CRM_MASTERS = [
 CRM_PROJECTS: list[str] = []
 CRM_CAMPAIGNS = ["Fair Campaign"]
 # Earlier seeds named the default campaign "Facebook Lead Form"; keep the row
-# (and any leads that use it) and rename it in place.
-RENAMED_CAMPAIGNS = {"Facebook Lead Form": "Fair Campaign"}
+# (and any leads that use it) and rename it in place. Names are matched
+# ignoring case and surrounding spaces; duplicates are merged into one row.
+RENAMED_CAMPAIGNS = {
+    "Facebook Lead Form": "Fair Campaign",
+    "Fair campaign name": "Fair Campaign",
+}
 # Sample rows that earlier seeds created. They are removed when nothing uses them.
 OLD_SAMPLE_PROJECTS = ["Sunset Project One", "Sunset Green Valley", "Sunset Lake View"]
 OLD_SAMPLE_CAMPAIGNS = ["Eid Campaign", "Winter Campaign"]
@@ -309,14 +313,30 @@ def _get_or_create(db: Session, model, defaults: dict, **filters):
     return row
 
 
+def _merge_campaign(session: Session, old: CrmCampaign, target: CrmCampaign) -> None:
+    session.execute(update(CrmLead).where(CrmLead.campaign_id == old.id).values(campaign_id=target.id))
+    session.execute(update(CrmFbLead).where(CrmFbLead.campaign_id == old.id).values(campaign_id=target.id))
+    session.delete(old)
+
+
 def _rename_campaigns(session: Session) -> None:
     for old_name, new_name in RENAMED_CAMPAIGNS.items():
-        old = session.scalar(select(CrmCampaign).where(CrmCampaign.name == old_name))
-        if old is None:
+        old_rows = session.scalars(
+            select(CrmCampaign).where(func.lower(func.trim(CrmCampaign.name)) == old_name.strip().lower())
+        ).all()
+        if not old_rows:
             continue
-        existing = session.scalar(select(CrmCampaign.id).where(CrmCampaign.name == new_name))
-        if existing is None:
-            old.name = new_name
+        target = session.scalar(
+            select(CrmCampaign).where(func.lower(func.trim(CrmCampaign.name)) == new_name.strip().lower())
+        )
+        if target is None:
+            target = old_rows[0]
+            old_rows = old_rows[1:]
+        if target.name != new_name:
+            target.name = new_name
+        for old in old_rows:
+            _merge_campaign(session, old, target)
+        print(f"Campaign {old_name!r} -> {new_name!r}")
     session.flush()
 
 

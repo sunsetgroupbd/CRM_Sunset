@@ -4,6 +4,8 @@ from app.core.permissions import get_permissions
 from app.models import (
     ApprovalWorkflow,
     CrmCampaign,
+    CrmFbLead,
+    CrmLead,
     DocumentSequence,
     Module,
     PermissionGroup,
@@ -58,6 +60,50 @@ def test_seed_renames_old_default_campaign(db):
     db.expire_all()
     assert db.get(CrmCampaign, campaign_id).name == "Fair Campaign"
     assert db.scalar(select(func.count(CrmCampaign.id)).where(CrmCampaign.name == "Facebook Lead Form")) == 0
+
+
+def test_seed_renames_named_variant_campaign(db):
+    from app.seed import seed
+
+    campaign = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair Campaign"))
+    campaign.name = "Fair campaign name"
+    campaign_id = campaign.id
+    db.commit()
+    seed(db)
+    db.expire_all()
+    assert db.get(CrmCampaign, campaign_id).name == "Fair Campaign"
+    assert db.scalar(select(func.count(CrmCampaign.id))) == 1
+
+
+def test_seed_merges_old_campaign_into_existing_fair_campaign(db):
+    from app.seed import seed
+
+    fair = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair Campaign"))
+    old = CrmCampaign(name="  facebook lead form  ", sort_order=999)
+    db.add(old)
+    db.flush()
+    lead = CrmLead(
+        lead_code="L900001",
+        name="Old Campaign Lead",
+        mobile="01700000001",
+        campaign_id=old.id,
+    )
+    fb_lead = CrmFbLead(
+        external_id="fb-old-campaign",
+        name="Old FB Lead",
+        campaign_id=old.id,
+    )
+    db.add_all([lead, fb_lead])
+    db.flush()
+    old_id, lead_id, fb_lead_id = old.id, lead.id, fb_lead.id
+    db.commit()
+
+    seed(db)
+    db.expire_all()
+    assert db.get(CrmCampaign, old_id) is None
+    assert db.scalar(select(func.count(CrmCampaign.id)).where(CrmCampaign.name == "Fair Campaign")) == 1
+    assert db.get(CrmLead, lead_id).campaign_id == fair.id
+    assert db.get(CrmFbLead, fb_lead_id).campaign_id == fair.id
 
 
 def test_seed_removes_unused_non_crm_setup_from_older_installs(db):
