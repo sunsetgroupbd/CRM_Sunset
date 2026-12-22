@@ -172,7 +172,7 @@ export const configEntities: ConfigEntity[] = [
   {
     slug: "campaigns",
     group: "pipeline",
-    title: "Campaigns",
+    title: "Fair campaign name",
     itemLabel: "Campaign",
     summary: "Campaigns and Facebook forms.",
     fields: [

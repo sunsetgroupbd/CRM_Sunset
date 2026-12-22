@@ -330,7 +330,7 @@ export function LeadFormModal({
               options={lookupsReady.sources}
             />
             <Select
-              label="Campaign"
+              label="Fair campaign name"
               value={form.campaign_id}
               onChange={(event) => update("campaign_id", event.target.value)}
               options={lookupsReady.campaigns}
