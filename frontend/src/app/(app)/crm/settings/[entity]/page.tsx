@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import type { DataColumn } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { booleanBadge } from "@/components/ui/StatusBadge";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { CrmConfigRow } from "@/lib/types";
 
 function cellFor(column: ConfigColumn, row: CrmConfigRow) {
@@ -26,6 +26,8 @@ function cellFor(column: ConfigColumn, row: CrmConfigRow) {
       return raw ? String(raw) : "—";
     case "formId":
       return raw ? <span className="font-mono text-xs">{String(raw)}</span> : "—";
+    case "date":
+      return raw ? formatDate(String(raw)) : "—";
     case "number":
       return raw === null || raw === undefined || raw === "" ? "—" : String(raw);
     default:

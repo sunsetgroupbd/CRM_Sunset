@@ -252,6 +252,40 @@ def test_campaign_facebook_form_id_must_be_unique(client):
         ).status_code == 201
 
 
+def test_campaign_duration_dates_are_saved_and_validated(client):
+    headers = _admin(client)
+    created = client.post(
+        "/api/v1/crm/config/campaigns",
+        headers=headers,
+        json={"name": "Duration Campaign", "start_date": "2026-12-01", "end_date": "2026-12-31"},
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["start_date"] == "2026-12-01"
+    assert body["end_date"] == "2026-12-31"
+
+    listed = client.get("/api/v1/crm/config/campaigns", headers=headers)
+    row = next(item for item in listed.json()["items"] if item["id"] == body["id"])
+    assert (row["start_date"], row["end_date"]) == ("2026-12-01", "2026-12-31")
+
+    reversed_dates = client.post(
+        "/api/v1/crm/config/campaigns",
+        headers=headers,
+        json={"name": "Reversed Campaign", "start_date": "2026-12-31", "end_date": "2026-12-01"},
+    )
+    assert reversed_dates.status_code == 422
+    assert reversed_dates.json()["code"] == "invalid_campaign_duration"
+
+    updated = client.put(
+        f"/api/v1/crm/config/campaigns/{body['id']}",
+        headers=headers,
+        json={"name": "Duration Campaign", "start_date": None, "end_date": None},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["start_date"] is None
+    assert updated.json()["end_date"] is None
+
+
 def test_duplicate_names_and_funnel_order_are_rejected(client):
     headers = _admin(client)
     assert client.post("/api/v1/crm/config/areas", headers=headers, json={"name": "dhanmondi"}).status_code == 409

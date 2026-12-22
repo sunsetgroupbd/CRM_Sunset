@@ -96,7 +96,7 @@ USAGE = {
 EXTRA_FIELDS = {
     "communication-statuses": ["mapped_stage_id"],
     "lead-stages": ["probability", "funnel_order"],
-    "campaigns": ["source_id", "facebook_form_id"],
+    "campaigns": ["source_id", "facebook_form_id", "start_date", "end_date"],
     "price-ranges": ["min_amount", "max_amount"],
 }
 
@@ -162,6 +162,13 @@ def _validate(db: Session, entity: str, payload: LookupPayload, record_id: str |
     if entity == "campaigns" and payload.source_id:
         if db.get(CrmLeadSource, payload.source_id) is None:
             raise AppError(422, "Please choose a valid campaign source.", "invalid_source")
+    if entity == "campaigns" and payload.start_date and payload.end_date:
+        if payload.end_date < payload.start_date:
+            raise AppError(
+                422,
+                "End date must be on or after the start date.",
+                "invalid_campaign_duration",
+            )
     if entity == "price-ranges":
         minimum = payload.min_amount or 0
         maximum = payload.max_amount or 0
@@ -212,6 +219,8 @@ def _serialize(db: Session, entity: str, row) -> dict:
         data["source_id"] = row.source_id
         data["source_name"] = source.name if source else None
         data["facebook_form_id"] = row.facebook_form_id
+        data["start_date"] = row.start_date
+        data["end_date"] = row.end_date
     if entity == "price-ranges":
         data["min_amount"] = float(row.min_amount or 0)
         data["max_amount"] = float(row.max_amount or 0)

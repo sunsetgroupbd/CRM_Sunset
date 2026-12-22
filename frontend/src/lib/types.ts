@@ -352,6 +352,8 @@ export interface CrmConfigRow {
   source_id?: string | null;
   source_name?: string | null;
   facebook_form_id?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   min_amount?: number | null;
   max_amount?: number | null;
   created_at?: string | null;

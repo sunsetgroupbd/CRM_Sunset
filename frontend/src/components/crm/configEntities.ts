@@ -6,7 +6,7 @@ import type { ResourceField } from "@/components/settings/ResourcePage";
  * /crm/config/{slug}. Teams have their own screen (/crm/settings/teams).
  */
 
-export type ConfigColumnKind = "text" | "percent" | "number" | "money" | "stage" | "source" | "formId";
+export type ConfigColumnKind = "text" | "percent" | "number" | "money" | "stage" | "source" | "formId" | "date";
 
 export interface ConfigColumn {
   key: string;
@@ -191,6 +191,22 @@ export const configEntities: ConfigEntity[] = [
         placeholder: "e.g. 1234567890",
         helper: "One active campaign per form.",
       },
+      {
+        name: "start_date",
+        label: "Start date",
+        type: "date",
+      },
+      {
+        name: "end_date",
+        label: "End date",
+        type: "date",
+        validate: (value, form) => {
+          const start = String(form.start_date ?? "");
+          const end = String(value ?? "");
+          if (start && end && end < start) return "End date must be on or after the start date.";
+          return null;
+        },
+      },
       orderField,
       descriptionField,
       activeField,
@@ -199,6 +215,8 @@ export const configEntities: ConfigEntity[] = [
       { key: "name", header: "Campaign", sortable: true },
       { key: "source_name", header: "Source", kind: "source" },
       { key: "facebook_form_id", header: "Facebook Form ID", kind: "formId" },
+      { key: "start_date", header: "Start date", kind: "date" },
+      { key: "end_date", header: "End date", kind: "date" },
       { key: "sort_order", header: "Order", kind: "number", sortable: true },
     ],
     emptyTitle: "No campaigns found",

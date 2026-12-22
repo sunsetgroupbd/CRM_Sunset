@@ -17,6 +17,8 @@ class LookupPayload(BaseModel):
     mapped_stage_id: str | None = None
     source_id: str | None = None
     facebook_form_id: str | None = Field(default=None, max_length=120)
+    start_date: date | None = None
+    end_date: date | None = None
     leader_user_id: str | None = None
     member_ids: list[str] | None = None
     min_amount: float | None = Field(default=None, ge=0)
@@ -37,6 +39,8 @@ class LookupOut(ORMModel):
     source_id: str | None = None
     source_name: str | None = None
     facebook_form_id: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
     leader_user_id: str | None = None
     leader_name: str | None = None
     member_ids: list[str] = []
