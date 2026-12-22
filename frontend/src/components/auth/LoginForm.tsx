@@ -79,7 +79,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
 
         <div className="relative flex flex-col items-center text-center lg:items-start lg:text-left">
           <div className="rounded-3xl bg-white p-4 shadow-2xl shadow-black/25 ring-1 ring-white/40 lg:p-6">
-            <BrandLogo priority className="w-32 sm:w-36 lg:w-52" />
+            <BrandLogo priority className="w-28 sm:w-32 lg:w-44" />
           </div>
           <h2 className="mt-6 text-3xl font-bold tracking-tight lg:mt-10 lg:text-5xl">Sunset CRM</h2>
           <p className="mt-2 max-w-md text-sm text-white/75 lg:mt-4 lg:text-lg">

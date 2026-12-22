@@ -248,9 +248,10 @@ migration.
 
 ## Brand
 
-The Sunset Group emblem (sun, tower, palm and wave) is redrawn as vector SVG in
-`frontend/src/components/brand/LogoMark.tsx`, with the full lockup used on the
-sign-in and password screens. The favicon is `frontend/src/app/icon.svg`.
+The Sunset Group logo (sun, towers, palm, birds and wave) is
+`frontend/public/brand/sunset-group-emblem.png`, shown via
+`frontend/src/components/brand/LogoMark.tsx`. The favicon is
+`frontend/src/app/icon.png`.
 
 ## Phase 0 deliverables
 
