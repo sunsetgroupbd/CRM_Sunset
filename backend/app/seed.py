@@ -273,14 +273,14 @@ CRM_MASTERS = [
 
 # Projects are the company's real projects: they are added in CRM Settings, never seeded.
 CRM_PROJECTS: list[str] = []
-CRM_CAMPAIGNS = ["Fair Campaign"]
+CRM_CAMPAIGNS = ["Fair campaign name"]
 # Earlier seeds named the default campaign "Facebook Lead Form"; keep the row
 # (and any leads that use it) and rename it in place. Names are matched
 # ignoring case and surrounding spaces; duplicates are merged into one row.
 RENAMED_CAMPAIGNS = {
-    "Facebook Lead Form": "Fair Campaign",
-    "Fair campaign name": "Fair Campaign",
-    "Shimanto": "Fair Campaign",
+    "Facebook Lead Form": "Fair campaign name",
+    "Fair Campaign": "Fair campaign name",
+    "Shimanto": "Fair campaign name",
 }
 # Sample rows that earlier seeds created. They are removed when nothing uses them.
 OLD_SAMPLE_PROJECTS = ["Sunset Project One", "Sunset Green Valley", "Sunset Lake View"]
@@ -336,7 +336,7 @@ def _rename_campaigns(session: Session) -> None:
             select(CrmCampaign).where(func.lower(func.trim(CrmCampaign.name)) == new_name.strip().lower())
         )
         # Keep the existing old-name row (its links, source and order) and fold
-        # any duplicate Fair Campaign row into it.
+        # any duplicate campaign row into it.
         keep = old_rows[0]
         extras = list(old_rows[1:])
         if target is not None and target.id != keep.id:

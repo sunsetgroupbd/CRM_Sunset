@@ -52,34 +52,34 @@ def test_seed_is_idempotent(db):
 def test_seed_renames_old_default_campaign(db):
     from app.seed import seed
 
-    campaign = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair Campaign"))
+    campaign = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair campaign name"))
     assert campaign is not None
     campaign.name = "Facebook Lead Form"
     campaign_id = campaign.id
     db.commit()
     seed(db)
     db.expire_all()
-    assert db.get(CrmCampaign, campaign_id).name == "Fair Campaign"
+    assert db.get(CrmCampaign, campaign_id).name == "Fair campaign name"
     assert db.scalar(select(func.count(CrmCampaign.id)).where(CrmCampaign.name == "Facebook Lead Form")) == 0
 
 
 def test_seed_renames_named_variant_campaign(db):
     from app.seed import seed
 
-    campaign = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair Campaign"))
-    campaign.name = "Fair campaign name"
+    campaign = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair campaign name"))
+    campaign.name = "Fair Campaign"
     campaign_id = campaign.id
     db.commit()
     seed(db)
     db.expire_all()
-    assert db.get(CrmCampaign, campaign_id).name == "Fair Campaign"
+    assert db.get(CrmCampaign, campaign_id).name == "Fair campaign name"
     assert db.scalar(select(func.count(CrmCampaign.id))) == 1
 
 
-def test_seed_merges_old_campaign_into_existing_fair_campaign(db):
+def test_seed_merges_old_campaign_into_canonical_campaign(db):
     from app.seed import seed
 
-    fair = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair Campaign"))
+    canonical = db.scalar(select(CrmCampaign).where(CrmCampaign.name == "Fair campaign name"))
     lead_source = db.scalar(select(CrmLeadSource).where(CrmLeadSource.name == "Lead Fair"))
     old = CrmCampaign(name="  facebook lead form  ", sort_order=999)
     db.add(old)
@@ -105,17 +105,17 @@ def test_seed_merges_old_campaign_into_existing_fair_campaign(db):
 
     seed(db)
     db.expire_all()
-    fair_id = fair.id
-    fair = db.get(CrmCampaign, shimanto_id)
-    assert fair is not None
-    assert fair.name == "Fair Campaign"
-    assert db.get(CrmCampaign, fair_id) is None
+    canonical_id = canonical.id
+    campaign = db.get(CrmCampaign, shimanto_id)
+    assert campaign is not None
+    assert campaign.name == "Fair campaign name"
+    assert db.get(CrmCampaign, canonical_id) is None
     assert db.get(CrmCampaign, old_id) is None
-    assert db.scalar(select(func.count(CrmCampaign.id)).where(CrmCampaign.name == "Fair Campaign")) == 1
-    assert fair.source_id == lead_source.id
-    assert fair.sort_order == 0
-    assert db.get(CrmLead, lead_id).campaign_id == fair.id
-    assert db.get(CrmFbLead, fb_lead_id).campaign_id == fair.id
+    assert db.scalar(select(func.count(CrmCampaign.id)).where(CrmCampaign.name == "Fair campaign name")) == 1
+    assert campaign.source_id == lead_source.id
+    assert campaign.sort_order == 0
+    assert db.get(CrmLead, lead_id).campaign_id == campaign.id
+    assert db.get(CrmFbLead, fb_lead_id).campaign_id == campaign.id
 
 
 def test_seed_removes_unused_non_crm_setup_from_older_installs(db):
