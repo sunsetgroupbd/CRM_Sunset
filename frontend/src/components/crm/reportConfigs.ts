@@ -125,19 +125,6 @@ export const REPORT_CONFIGS: Record<string, ReportConfig> = {
     userLabel: "Assigned to",
     junkToggle: false,
   },
-  "deal-negotiation": {
-    slug: "deal-negotiation",
-    filters: ["user", "team", "source", "stage", "project", "status"],
-    defaultDays: 30,
-    searchPlaceholder: "Lead or unit description",
-    userLabel: "Created by",
-    junkToggle: false,
-    statusOptions: [
-      { value: "pending", label: "Pending approval" },
-      { value: "approved", label: "Approved" },
-      { value: "rejected", label: "Rejected" },
-    ],
-  },
   "call-log": {
     slug: "call-log",
     filters: ["user", "team", "source", "stage", "project"],

@@ -596,29 +596,6 @@ export interface CrmCompletedItem {
   next_activity_type: string | null;
 }
 
-export interface CrmNegotiation {
-  id: string;
-  lead_id: string;
-  lead_code: string | null;
-  lead_name: string | null;
-  project_id: string | null;
-  project_name: string | null;
-  property_description: string | null;
-  client_offer: number | null;
-  counter_offer: number | null;
-  listed_price: number | null;
-  final_price: number | null;
-  round_number: number;
-  status: string;
-  decided_at?: string | null;
-  approval_request_id: string | null;
-  approval_layer?: number | null;
-  approval_total_layers?: number | null;
-  note: string | null;
-  created_by_name: string | null;
-  created_at: string;
-}
-
 export interface CrmCallLog {
   id: string;
   lead_id: string | null;
@@ -650,7 +627,6 @@ export interface CrmLeadDetail extends CrmLead {
   requirements: CrmRequirement[];
   notes: CrmNote[];
   assignments: CrmAssignment[];
-  negotiations: CrmNegotiation[];
   call_logs: CrmCallLog[];
   messages: CrmMessage[];
   customer_id: string | null;
@@ -702,7 +678,6 @@ export interface CrmCustomerDetail extends CrmCustomer {
     note: string | null;
     created_at: string;
   }[];
-  negotiations: CrmNegotiation[];
 }
 
 export interface CrmFbLead {

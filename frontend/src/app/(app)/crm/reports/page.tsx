@@ -6,7 +6,6 @@ import {
   ClipboardList,
   FileText,
   Filter,
-  Handshake,
   Home,
   LineChart,
   ListChecks,
@@ -41,7 +40,6 @@ const ICONS: Record<string, LucideIcon> = {
   "sales-probability": Target,
   "property-sale": LineChart,
   missed: CalendarClock,
-  "deal-negotiation": Handshake,
   "call-log": FileText,
   "call-log-details": MapPin,
 };

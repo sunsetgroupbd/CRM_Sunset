@@ -397,7 +397,7 @@ function ApprovalsContent() {
               required
               value={documentType}
               error={fieldErrors.document_type}
-              placeholder="deal_negotiation"
+              placeholder="material_requisition"
               onChange={(event) => setDocumentType(event.target.value.toLowerCase())}
             />
           </div>

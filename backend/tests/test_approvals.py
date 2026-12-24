@@ -145,7 +145,7 @@ def test_approval_workflow_validation(client, db):
         headers=admin_headers,
         json={
             "name": "Bad flow",
-            "document_type": "deal_negotiation",
+            "document_type": "unit_test_flow",
             "steps": [{"layer": 1, "name": "No approver"}],
         },
     )

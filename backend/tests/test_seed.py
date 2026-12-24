@@ -2,6 +2,7 @@ from sqlalchemy import func, select
 
 from app.core.permissions import get_permissions
 from app.models import (
+    ApprovalRequest,
     ApprovalWorkflow,
     DocumentSequence,
     Module,
@@ -21,7 +22,7 @@ def test_seed_data_is_present(db):
     assert db.scalar(select(func.count(DocumentSequence.id))) == 2
     assert db.scalar(select(func.count(SmsTemplate.id))) == 9
     assert db.scalar(select(func.count(PrintTemplate.id))) == 0
-    assert db.scalar(select(func.count(ApprovalWorkflow.id))) == 1
+    assert db.scalar(select(func.count(ApprovalWorkflow.id))) == 0
 
     admin = db.scalar(select(User).where(User.email == "admin@example.com"))
     assert admin is not None
@@ -58,3 +59,41 @@ def test_seed_removes_unused_non_crm_setup_from_older_installs(db):
     assert db.scalar(select(Role.id).where(Role.slug == "viewer")) is None
     assert db.scalar(select(PermissionGroup.id).where(PermissionGroup.code == "billing")) is None
     assert db.scalar(select(Module.id).where(Module.code == "billing")) is None
+
+
+def test_seed_removes_unused_old_deal_negotiation_workflow(db):
+    from app.seed import seed
+
+    old = ApprovalWorkflow(
+        name="Deal Negotiation",
+        document_type="deal_negotiation",
+        description="Old workflow",
+        is_active=True,
+    )
+    db.add(old)
+    db.commit()
+    seed(db)
+    db.expire_all()
+    assert db.scalar(select(ApprovalWorkflow.id).where(ApprovalWorkflow.document_type == "deal_negotiation")) is None
+    # A workflow still referenced by an approval request is kept.
+    workflow = ApprovalWorkflow(
+        name="Deal Negotiation",
+        document_type="deal_negotiation",
+        description="Referenced workflow",
+        is_active=True,
+    )
+    db.add(workflow)
+    db.flush()
+    admin = db.scalar(select(User).where(User.email == "admin@example.com"))
+    db.add(
+        ApprovalRequest(
+            workflow_id=workflow.id,
+            document_type="deal_negotiation",
+            document_id="old-request",
+            submitted_by=admin.id,
+        )
+    )
+    db.commit()
+    seed(db)
+    db.expire_all()
+    assert db.scalar(select(ApprovalWorkflow.id).where(ApprovalWorkflow.document_type == "deal_negotiation")) == workflow.id

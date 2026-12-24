@@ -134,7 +134,6 @@ function CustomerDetail() {
                 <Info label="Customer rep" value={lead.assigned_cr_name ?? "—"} />
                 <Info label="Follow-ups logged" value={String(customer.activity_count)} />
                 <Info label="Visits" value={String(customer.visit_count)} />
-                <Info label="Negotiation rounds" value={String(customer.negotiations.length)} />
               </dl>
               {lead.sold_at && (
                 <p className="mt-4 rounded-lg bg-success-soft px-3 py-2 text-sm text-success">
@@ -148,7 +147,7 @@ function CustomerDetail() {
         </Card>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="mt-4">
         <Card>
           <CardHeader title="Lead history" />
           {customer.stage_journey.length === 0 ? (
@@ -175,29 +174,6 @@ function CustomerDetail() {
                 </li>
               ))}
             </ol>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader title="Negotiation rounds" />
-          {customer.negotiations.length === 0 ? (
-            <EmptyState title="No negotiation rounds" />
-          ) : (
-            <ul className="divide-y divide-border">
-              {customer.negotiations.map((item) => (
-                <li key={item.id} className="p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-ink">Round {item.round_number} · {item.project_name ?? "No project"}</p>
-                    <StatusBadge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
-                      {item.status === "pending" ? "Waiting for approval" : titleCase(item.status)}
-                    </StatusBadge>
-                  </div>
-                  <p className="mt-1 text-sm text-muted">
-                    Listed {formatMoney(item.listed_price)} · Client {formatMoney(item.client_offer)} · Final {formatMoney(item.final_price)}
-                  </p>
-                </li>
-              ))}
-            </ul>
           )}
         </Card>
       </div>

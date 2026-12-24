@@ -8,7 +8,6 @@ from app.core.clock import local_now
 from app.core.database import now_utc
 from app.models import (
     AuditLog,
-    CrmDealNegotiation,
     CrmLead,
     CrmLeadAssignment,
     CrmLeadSource,
@@ -297,11 +296,6 @@ def test_rebalance_preview_excludes_guarded_leads(client, db):
         lead_date=now.date() - timedelta(days=30),
         next_activity_at=now + timedelta(hours=1),
     )
-    pending = _create_lead(
-        client, people["admin"], name="Pending Lead", mobile="01712347002", assigned_sr_id=people["a"].id
-    )
-    _set_lead(db, pending["id"], lead_date=now.date() - timedelta(days=30))
-    db.add(CrmDealNegotiation(lead_id=pending["id"], status="pending", round_number=1))
     recent = _create_lead(
         client, people["admin"], name="Recent Lead", mobile="01712347003", assigned_sr_id=people["a"].id
     )
@@ -318,7 +312,6 @@ def test_rebalance_preview_excludes_guarded_leads(client, db):
     )
     db.commit()
     _age_history(db, soon["id"])
-    _age_history(db, pending["id"])
 
     response = client.post(
         f"{API}/workload/rebalance/preview",
@@ -341,7 +334,6 @@ def test_rebalance_preview_excludes_guarded_leads(client, db):
     ).json()
     assert with_upcoming["moved"] == 4
     assert soon["id"] in {move["lead_id"] for move in with_upcoming["moves"]}
-    assert pending["id"] not in {move["lead_id"] for move in with_upcoming["moves"]}
     assert recent["id"] not in {move["lead_id"] for move in with_upcoming["moves"]}
 
     as_leader = client.post(

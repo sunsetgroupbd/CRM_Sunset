@@ -1,4 +1,4 @@
-"""Part E: dashboard and the 15 reports, checked against a small hand-counted dataset."""
+"""Part E: dashboard and the 14 reports, checked against a small hand-counted dataset."""
 
 from datetime import datetime, time, timedelta
 from decimal import Decimal
@@ -11,7 +11,6 @@ from app.core.database import now_utc
 from app.models import (
     CrmCallLog,
     CrmCommunicationStatus,
-    CrmDealNegotiation,
     CrmLead,
     CrmLeadActivity,
     CrmLeadRequirement,
@@ -147,18 +146,6 @@ def world(db):
     visit("6", se2, today, "Scheduled", "23:59")  # today, not missed yet
     visit("3", se1, today - timedelta(days=1), "Visited", "10:00")
 
-    db.add(
-        CrmDealNegotiation(
-            lead_id=leads["3"].id,
-            round_number=1,
-            listed_price=Decimal("1200000"),
-            client_offer=Decimal("900000"),
-            counter_offer=Decimal("1100000"),
-            final_price=Decimal("1000000"),
-            status="approved",
-            created_by=se1.id,
-        )
-    )
     db.add(
         CrmLeadRequirement(
             lead_id=leads["9"].id,
@@ -354,13 +341,13 @@ def test_sales_probability_expected_value(client, world):
     headers = _admin(client)
     data = _report(client, headers, "sales-probability")
     booking = _row(data, "stage", "Booking")
-    assert (booking["leads"], booking["value"], booking["expected_value"]) == (2, 5_000_000, 4_000_000)
+    assert (booking["leads"], booking["value"], booking["expected_value"]) == (2, 4_000_000, 3_200_000)
     assert _row(data, "stage", "Token")["expected_value"] == 1_400_000
     assert _row(data, "stage", "Follow Up")["expected_value"] == 150_000
     assert _row(data, "stage", "New Lead")["leads"] == 2
     assert data["totals"]["leads"] == 7
-    assert data["totals"]["expected_value"] == 5_550_000
-    assert "negotiation" in data["limits_note"]
+    assert data["totals"]["expected_value"] == 4_750_000
+    assert "follow-up" in data["limits_note"]
 
 
 def test_missed_report_counts_and_days(client, world):
@@ -400,12 +387,7 @@ def test_call_log_reports(client, world):
 
 def test_detail_reports_contents(client, world):
     headers = _admin(client)
-    negotiation = _report(client, headers, "deal-negotiation")
-    assert negotiation["total"] == 1
-    row = negotiation["rows"][0]
-    assert row["status"].startswith("Approved")
-    assert row["discount"] == 16.7
-    assert _report(client, headers, "deal-negotiation", status="rejected")["total"] == 0
+    assert _report(client, headers, "requirements")["slug"] == "requirements"
 
     requirements = _report(client, headers, "requirements")
     assert requirements["total"] == 1
@@ -420,7 +402,7 @@ def test_detail_reports_contents(client, world):
     sale = _report(client, headers, "property-sale")
     none_row = _row(sale, "project", "No project")
     assert (none_row["token"], none_row["booking"], none_row["sold"], none_row["sold_amount"]) == (1, 1, 1, 5_000_000)
-    assert none_row["pipeline_value"] == 1_000_000
+    assert none_row["pipeline_value"] == 0
     tower = _row(sale, "project", "Tower A")
     assert (tower["booking"], tower["property_type"]) == (1, "Ready")
     assert sale["totals"]["total"] == 4
@@ -506,5 +488,6 @@ def test_unknown_report_export_and_format(client, world):
     assert client.get(f"{API}/reports/nope", headers=headers).status_code == 404
     assert client.get(f"{API}/reports/nope/export", headers=headers).status_code == 404
     assert client.get(f"{API}/reports/call/export", headers=headers, params={"format": "doc"}).status_code == 422
+    assert client.get(f"{API}/reports/deal-negotiation", headers=headers).status_code == 404
     index = client.get(f"{API}/reports", headers=headers).json()
-    assert len(index) == 15 and all(item["description"] for item in index)
+    assert len(index) == 14 and all(item["description"] for item in index)

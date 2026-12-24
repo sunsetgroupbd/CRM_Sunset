@@ -48,7 +48,6 @@ type DialogKind =
   | "note"
   | "requirement"
   | "visit"
-  | "negotiation"
   | "stage"
   | "junk"
   | "convert"
@@ -221,7 +220,6 @@ export default function LeadDetailPage() {
     { key: "email", label: "Email", count: emailMessages.length },
     { key: "call-log", label: "Call Log", count: lead.call_logs.length },
     { key: "notes", label: "Notes", count: lead.notes.length },
-    { key: "negotiation", label: "Negotiation", count: lead.negotiations.length },
     { key: "history", label: "Assignment History", count: lead.assignments.length },
   ];
 
@@ -730,46 +728,6 @@ export default function LeadDetailPage() {
           </Card>
         )}
 
-        {tab === "negotiation" && (
-          <Card>
-            <CardHeader
-              title="Deal negotiation"
-              action={
-                canEdit && lead.status === "active" ? (
-                  <Button size="sm" onClick={() => setDialog("negotiation")} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
-                    New round
-                  </Button>
-                ) : undefined
-              }
-            />
-            {lead.negotiations.length === 0 ? (
-              <EmptyState title="No negotiation rounds" />
-            ) : (
-              <ul className="divide-y divide-border">
-                {lead.negotiations.map((item) => (
-                  <li key={item.id} className="p-4 md:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-ink">Round {item.round_number} · {item.project_name ?? "No project"}</p>
-                      <StatusBadge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
-                        {item.status === "pending" ? "Waiting for approval" : titleCase(item.status)}
-                      </StatusBadge>
-                    </div>
-                    <p className="mt-1 text-sm text-muted">
-                      Listed {formatMoney(item.listed_price)} · Client {formatMoney(item.client_offer)} · Counter {formatMoney(item.counter_offer)} · Final {formatMoney(item.final_price)}
-                    </p>
-                    {item.property_description && <p className="mt-1 text-sm text-muted">{item.property_description}</p>}
-                    {item.note && <p className="mt-1 text-sm text-muted">{item.note}</p>}
-                    <p className="mt-1 text-xs text-muted">
-                      {formatUtcDateTime(item.created_at)} · {item.created_by_name ?? "—"}
-                      {item.decided_at ? ` · Decided ${formatUtcDateTime(item.decided_at)}` : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        )}
-
         {tab === "history" && (
           <Card>
             <CardHeader title="Assignment history" />
@@ -932,11 +890,6 @@ function LeadDialogs({
   const [visitTime, setVisitTime] = useState("10:00");
   const [visitUser, setVisitUser] = useState(lead.assigned_sr_id ?? "");
   const [projectId, setProjectId] = useState(lead.project_id ?? "");
-  const [propertyDescription, setPropertyDescription] = useState("");
-  const [clientOffer, setClientOffer] = useState("");
-  const [counterOffer, setCounterOffer] = useState("");
-  const [listedPrice, setListedPrice] = useState("");
-  const [finalPrice, setFinalPrice] = useState("");
   const [soldAmount, setSoldAmount] = useState("");
   const [soldDate, setSoldDate] = useState(currentDateInputValue());
   const [convertName, setConvertName] = useState(lead.name);
@@ -961,11 +914,6 @@ function LeadDialogs({
     setVisitTime("10:00");
     setVisitUser(lead.assigned_sr_id ?? "");
     setProjectId(lead.project_id ?? "");
-    setPropertyDescription("");
-    setClientOffer("");
-    setCounterOffer("");
-    setListedPrice("");
-    setFinalPrice("");
     setSoldAmount("");
     setSoldDate(currentDateInputValue());
     setConvertName(lead.name);
@@ -1002,7 +950,6 @@ function LeadDialogs({
     note: "Add note",
     requirement: "Add requirement",
     visit: "Schedule visit",
-    negotiation: "New negotiation round",
     stage: "Change stage",
     junk: "Move lead to junk",
     convert: "Convert to customer",
@@ -1016,7 +963,7 @@ function LeadDialogs({
       description={`${lead.lead_code} · ${lead.name}`}
       onClose={onClose}
       busy={busy}
-      size={dialog === "negotiation" || dialog === "requirement" ? "lg" : "md"}
+      size={dialog === "requirement" ? "lg" : "md"}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
@@ -1069,28 +1016,6 @@ function LeadDialogs({
               }
             >
               Schedule
-            </Button>
-          )}
-          {dialog === "negotiation" && (
-            <Button
-              loading={busy}
-              onClick={() =>
-                void run(
-                  async () =>
-                    api.post(`/crm/leads/${lead.id}/negotiations`, {
-                      project_id: projectId || null,
-                      property_description: propertyDescription.trim() || null,
-                      client_offer: clientOffer === "" ? null : Number(clientOffer),
-                      counter_offer: counterOffer === "" ? null : Number(counterOffer),
-                      listed_price: listedPrice === "" ? null : Number(listedPrice),
-                      final_price: finalPrice === "" ? null : Number(finalPrice),
-                      note: note.trim() || null,
-                    }),
-                  "Negotiation submitted.",
-                )
-              }
-            >
-              Submit round
             </Button>
           )}
           {dialog === "stage" && (
@@ -1165,18 +1090,6 @@ function LeadDialogs({
           <DateInput label="Visit date" min={currentDateInputValue()} value={visitDate} onChange={(event) => setVisitDate(event.target.value)} />
           <Input label="Visit time" type="time" value={visitTime} onChange={(event) => setVisitTime(event.target.value)} />
           <Select label="Assigned to" value={visitUser} onChange={(event) => setVisitUser(event.target.value)} options={userOptions(users, "Current owner")} />
-          <Textarea label="Note" className="sm:col-span-2" rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
-        </div>
-      )}
-
-      {dialog === "negotiation" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Select label="Project" value={projectId} onChange={(event) => setProjectId(event.target.value)} options={toOptions(lookups.projects, "No project")} />
-          <Input label="Property description" value={propertyDescription} onChange={(event) => setPropertyDescription(event.target.value)} placeholder="Flat 5B, 1450 sqft…" />
-          <Input label="Listed price" type="number" min={0} value={listedPrice} onChange={(event) => setListedPrice(event.target.value)} />
-          <Input label="Client offer" type="number" min={0} value={clientOffer} onChange={(event) => setClientOffer(event.target.value)} />
-          <Input label="Counter offer" type="number" min={0} value={counterOffer} onChange={(event) => setCounterOffer(event.target.value)} />
-          <Input label="Final price" type="number" min={0} value={finalPrice} onChange={(event) => setFinalPrice(event.target.value)} />
           <Textarea label="Note" className="sm:col-span-2" rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
         </div>
       )}

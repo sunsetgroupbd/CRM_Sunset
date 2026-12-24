@@ -507,7 +507,7 @@ function RebalancePanel({
             </div>
             <p className="mt-1.5 text-xs text-muted">
               Leave all unticked to use everyone marked Overloaded. Only leads older than 7 days, with no
-              pending negotiation, no recent move and no visit planned are considered.
+              recent move and no visit planned are considered.
             </p>
           </div>
 

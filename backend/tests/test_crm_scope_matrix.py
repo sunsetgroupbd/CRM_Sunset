@@ -66,7 +66,7 @@ def world(client, db):
         "admin": set(leads),
     }
 
-    # Activity on every lead: a follow-up (also a call log), a visit, a negotiation, an SMS.
+    # Activity on every lead: a follow-up (also a call log), a visit, an SMS and a note.
     status = next(item for item in lookups["communication-statuses"] if item["name"] == "Call Received")
     place = lookups["visit-places"][0]["id"]
     when = local_now(db) + timedelta(days=2)
@@ -93,11 +93,6 @@ def world(client, db):
             },
         )
         assert visit.status_code == 201, visit.text
-        deal = client.post(
-            f"{CRM}/leads/{lead['id']}/negotiations", headers=admin,
-            json={"client_offer": 1000, "listed_price": 2000, "note": key},
-        )
-        assert deal.status_code == 201, deal.text
         sms = client.post(
             f"{CRM}/sms/send", headers=admin,
             json={"lead_ids": [lead["id"]], "body": "Hello {customer_name}", "wish_type": "none"},
@@ -171,7 +166,7 @@ def test_lead_export_respects_scope(client, world, who):
 
 
 @pytest.mark.parametrize("who", WHO)
-def test_visits_negotiations_calls_sms_follow_ups_and_attachments(client, world, who):
+def test_visits_calls_sms_follow_ups_and_attachments(client, world, who):
     headers = world["headers"][who]
     wanted = _ids(world, who)
     all_ids = _all_ids(world)
@@ -183,9 +178,6 @@ def test_visits_negotiations_calls_sms_follow_ups_and_attachments(client, world,
     # Every seeded lead except the two converted ones has exactly one visit.
     visit_leads = {world["leads"][key]["id"] for key in world["leads"] if not key.endswith("_lead")}
     assert {item["lead_id"] for item in visits} == (wanted & visit_leads)
-
-    negotiations, _ = _pages(client, f"{CRM}/negotiations", headers)
-    assert {item["lead_id"] for item in negotiations} == wanted & visit_leads
 
     calls, _ = _pages(client, f"{CRM}/call-logs", headers)
     assert {item["lead_id"] for item in calls} == wanted & visit_leads
@@ -280,10 +272,7 @@ def test_a_guessing_bs_ids_everywhere_is_blocked(client, world):
     )
     assert client.put(f"{CRM}/visits/{b_visit['id']}", headers=a, json={"note": "x"}).status_code in (403, 404)
     assert client.post(f"{CRM}/visits/{b_visit['id']}/missed", headers=a).status_code in (403, 404)
-    b_deal = next(
-        item for item in _pages(client, f"{CRM}/negotiations", world["admin"])[0] if item["lead_id"] == b_lead
-    )
-    assert client.get(f"{CRM}/negotiations/{b_deal['id']}", headers=a).status_code in (403, 404)
+    assert client.get(f"{CRM}/negotiations", headers=a).status_code == 404
     assert client.post(
         f"{CRM}/leads/bulk/assign", headers=a,
         json={"lead_ids": [b_lead], "user_id": world["users"]["a"].id},

@@ -34,11 +34,9 @@ from app.core.database import get_db, now_utc
 from app.core.errors import AppError
 from app.core.numbering import next_document_number
 from app.models import (
-    ApprovalRequest,
     CrmCallLog,
     CrmCommunicationStatus,
     CrmCustomer,
-    CrmDealNegotiation,
     CrmLead,
     CrmLeadActivity,
     CrmLeadAssignment,
@@ -353,7 +351,6 @@ def lead_detail(
         for row in notes
     ]
     data["assignments"] = _assignment_rows(db, lead_id=lead.id)
-    data["negotiations"] = _negotiation_rows(db, lead_id=lead.id)
     calls = db.scalars(
         select(CrmCallLog).where(CrmCallLog.lead_id == lead.id).order_by(CrmCallLog.call_time.desc())
     ).all()
@@ -1433,58 +1430,6 @@ def _assignment_rows(db: Session, lead_id: str) -> list[dict]:
         }
         for row in rows
     ]
-
-
-def _negotiation_rows(
-    db: Session, lead_id: str | None = None, rows: list[CrmDealNegotiation] | None = None
-) -> list[dict]:
-    """Serialise negotiations. Pass ``rows`` (already paged) to avoid loading everything."""
-    from app.models import CrmProjectLookup
-
-    if rows is None:
-        stmt = select(CrmDealNegotiation)
-        if lead_id:
-            stmt = stmt.where(CrmDealNegotiation.lead_id == lead_id)
-        rows = db.scalars(stmt.order_by(CrmDealNegotiation.created_at.desc())).all()
-    lead_map = {row.id: row for row in db.scalars(select(CrmLead).where(CrmLead.id.in_([row.lead_id for row in rows]))).all()} if rows else {}
-    project_map = {
-        row.id: row.name
-        for row in db.scalars(select(CrmProjectLookup).where(CrmProjectLookup.id.in_([row.project_id for row in rows if row.project_id]))).all()
-    } if rows else {}
-    users = user_names(db, [row.created_by for row in rows])
-    requests = {
-        row.id: row
-        for row in db.scalars(select(ApprovalRequest).where(ApprovalRequest.id.in_([row.approval_request_id for row in rows if row.approval_request_id]))).all()
-    } if rows else {}
-    result = []
-    for row in rows:
-        lead = lead_map.get(row.lead_id)
-        request = requests.get(row.approval_request_id or "")
-        result.append(
-            {
-                "id": row.id,
-                "lead_id": row.lead_id,
-                "lead_code": lead.lead_code if lead else None,
-                "lead_name": lead.name if lead else None,
-                "project_id": row.project_id,
-                "project_name": project_map.get(row.project_id or ""),
-                "property_description": row.property_description,
-                "client_offer": float(row.client_offer) if row.client_offer is not None else None,
-                "counter_offer": float(row.counter_offer) if row.counter_offer is not None else None,
-                "listed_price": float(row.listed_price) if row.listed_price is not None else None,
-                "final_price": float(row.final_price) if row.final_price is not None else None,
-                "round_number": row.round_number,
-                "status": row.status,
-                "decided_at": row.decided_at.isoformat() if row.decided_at else None,
-                "approval_request_id": row.approval_request_id,
-                "approval_layer": request.current_layer if request and request.status == "pending" else None,
-                "approval_total_layers": request.total_layers if request else None,
-                "note": row.note,
-                "created_by_name": users.get(row.created_by or ""),
-                "created_at": row.created_at.isoformat(),
-            }
-        )
-    return result
 
 
 def _call_payload(row: CrmCallLog, users: dict[str, str]) -> dict:

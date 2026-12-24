@@ -146,9 +146,9 @@ the public API URL **at build time** (it is inlined into the browser bundle).
 
 ## CRM (Step 2)
 
-The CRM module covers configuration masters, leads, the follow-up workspace, visits, deal negotiation,
+The CRM module covers configuration masters, leads, the follow-up workspace, visits,
 junk, customers, Excel and CSV-fair import, lead export, an SMS queue, a Facebook lead inbox, a dashboard
-and 15 reports. SMS sending and live Facebook sync are **not connected yet** (see below).
+and 14 reports. SMS sending and live Facebook sync are **not connected yet** (see below).
 
 ### Set up
 
@@ -164,8 +164,8 @@ An older local database that already ran an earlier draft of the CRM migration m
 ### Main screens
 
 Everything lives under **CRM** in the sidebar: Dashboard (`/crm`), Leads and lead detail (`/crm/leads`),
-Follow-ups queue, Visits (list + calendar), Negotiations, Customers, Junk Leads, Transfers (history),
-Import (Excel and CSV fair), SMS Queue, Facebook Inbox, Reports (15) and CRM Settings (masters, stages,
+Follow-ups queue, Visits (list + calendar), Customers, Junk Leads, Transfers (history),
+Import (Excel and CSV fair), SMS Queue, Facebook Inbox, Reports (14) and CRM Settings (masters, stages,
 statuses, teams, auto-assign). Dashboard cards link to the lead list with filters, for example
 `/crm/leads?status=converted`, `?lead_type=sold`, `?stage_id=...` and `?new=1` (opens the new-lead form).
 
@@ -178,7 +178,7 @@ statuses, teams, auto-assign). Dashboard cards link to the lead list with filter
 | Bulk | `/leads/bulk/assign`, `/transfer`, `/shuffle` (with `dry_run` preview), `/junk`, `/delete`, `/convert` |
 | Queue and history | `/follow-ups/queue`, `/transfers`, `/call-logs` |
 | Visits | `/visits`, `/visits/summary`, `/visits/calendar`, `/visits/{id}/complete`, `/cancel`, `/missed` |
-| Negotiation and customers | `/leads/{id}/negotiations`, `/negotiations`, `/customers` |
+| Customers | `/customers` |
 | Import | `/imports/template`, `/imports/leads(/preview)`, `/imports/fair(/preview)`, `/imports/history`, `/imports/{job}/errors(.xlsx)` |
 | SMS | `/sms/templates`, `/sms/preview`, `/sms/send` (queues as `disabled`), `/sms/logs` |
 | Facebook | `/facebook/webhook`, `/facebook/inbox` (+ convert, transfer, delete, test) |

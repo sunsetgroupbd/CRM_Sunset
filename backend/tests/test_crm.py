@@ -291,7 +291,7 @@ def test_bulk_transfer_shuffle_junk_and_restore(client, db):
     assert history["total"] >= 3
 
 
-def test_visit_negotiation_convert_and_sold(client, db):
+def test_visit_convert_and_sold(client, db):
     headers = auth_headers(login(client))
     lookups = _lookup_options(client, headers)
     lead = _create_lead(client, headers, name="Visit Lead", mobile="01612345678")
@@ -318,20 +318,6 @@ def test_visit_negotiation_convert_and_sold(client, db):
     assert completed.status_code == 200
     summary = client.get("/api/v1/crm/visits/summary", headers=headers).json()
     assert summary and summary[0]["total"] == 1
-
-    negotiation = client.post(
-        f"/api/v1/crm/leads/{lead['id']}/negotiations",
-        headers=headers,
-        json={
-            "project_id": lookups["projects"][0]["id"],
-            "client_offer": 4500000,
-            "counter_offer": 4800000,
-            "listed_price": 5000000,
-            "note": "Round one",
-        },
-    )
-    assert negotiation.status_code == 201, negotiation.text
-    assert negotiation.json()["negotiation"]["round_number"] == 1
 
     converted = client.post(
         f"/api/v1/crm/leads/{lead['id']}/convert",
@@ -486,7 +472,7 @@ def test_reports_catalog_dashboard_and_exports(client):
     )
 
     catalog = client.get("/api/v1/crm/reports", headers=headers).json()
-    assert len(catalog) == 15
+    assert len(catalog) == 14
     dashboard = client.get("/api/v1/crm/dashboard", headers=headers)
     assert dashboard.status_code == 200, dashboard.text
     assert dashboard.json()["totals"]["total"] >= 1

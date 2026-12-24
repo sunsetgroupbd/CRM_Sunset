@@ -1,4 +1,4 @@
-"""The 15 CRM reports. Each handler receives a ReportContext and returns a result dict."""
+"""The 14 CRM reports. Each handler receives a ReportContext and returns a result dict."""
 
 from dataclasses import replace
 from datetime import datetime
@@ -24,11 +24,9 @@ from app.api.v1.crm.reports.base import (
 )
 from app.api.v1.crm.visits import _effective_status_expr
 from app.models import (
-    ApprovalRequest,
     CrmArea,
     CrmCallLog,
     CrmCommunicationStatus,
-    CrmDealNegotiation,
     CrmLead,
     CrmLeadActivity,
     CrmLeadRequirement,
@@ -849,15 +847,14 @@ def report_requirements(ctx: ReportContext) -> dict:
 # 10. Sales probability
 # --------------------------------------------------------------------------- #
 VALUE_BASIS = (
-    "Value of a lead = first available of: latest negotiation final price, latest negotiation counter offer, "
-    "latest follow-up offered price, latest follow-up listed price, middle of the latest requirement price range. "
+    "Value of a lead = first available of: latest follow-up offered price, latest follow-up listed price, "
+    "middle of the latest requirement price range. "
     "Expected value = value x stage probability. Leads with none of these count as 0."
 )
 
 
 def report_sales_probability(ctx: ReportContext) -> dict:
     db = ctx.db
-    neg = latest_per_lead(CrmDealNegotiation, [CrmDealNegotiation.created_at.desc(), CrmDealNegotiation.id.desc()])
     priced = latest_per_lead(
         CrmLeadActivity,
         [CrmLeadActivity.created_at.desc(), CrmLeadActivity.id.desc()],
@@ -874,8 +871,6 @@ def report_sales_probability(ctx: ReportContext) -> dict:
     )
     value = as_float(
         func.coalesce(
-            func.nullif(neg.c.final_price, 0),
-            func.nullif(neg.c.counter_offer, 0),
             func.nullif(priced.c.offered_price, 0),
             func.nullif(priced.c.listed_price, 0),
             func.nullif(midpoint, 0),
@@ -894,7 +889,6 @@ def report_sales_probability(ctx: ReportContext) -> dict:
         )
         .select_from(CrmLead)
         .outerjoin(CrmLeadStage, CrmLeadStage.id == CrmLead.stage_id)
-        .outerjoin(neg, neg.c.lead_id == CrmLead.id)
         .outerjoin(priced, priced.c.lead_id == CrmLead.id)
         .outerjoin(req, req.c.lead_id == CrmLead.id)
         .outerjoin(CrmPriceRange, CrmPriceRange.id == req.c.price_range_id)
@@ -939,7 +933,6 @@ def report_sales_probability(ctx: ReportContext) -> dict:
 def report_property_sale(ctx: ReportContext) -> dict:
     db = ctx.db
     req = _latest_requirement()
-    neg = latest_per_lead(CrmDealNegotiation, [CrmDealNegotiation.created_at.desc(), CrmDealNegotiation.id.desc()])
     lead_project = aliased(CrmProjectLookup)
     req_project = aliased(CrmProjectLookup)
     category = case(
@@ -951,7 +944,7 @@ def report_property_sale(ctx: ReportContext) -> dict:
     )
     project_name = func.coalesce(lead_project.name, req_project.name, "No project")
     property_type = func.coalesce(req.c.property_type, "Not recorded")
-    amount = as_float(func.coalesce(CrmLead.sold_amount, neg.c.final_price, 0))
+    amount = as_float(func.coalesce(CrmLead.sold_amount, 0))
     where = ctx.lead_clauses(project=False, stage=True)
     where.extend(ctx.date_range(func.coalesce(CrmLead.sold_date, CrmLead.lead_date)))
     where.append(category.is_not(None))
@@ -966,7 +959,6 @@ def report_property_sale(ctx: ReportContext) -> dict:
         .select_from(CrmLead)
         .outerjoin(CrmLeadStage, CrmLeadStage.id == CrmLead.stage_id)
         .outerjoin(req, req.c.lead_id == CrmLead.id)
-        .outerjoin(neg, neg.c.lead_id == CrmLead.id)
         .outerjoin(lead_project, lead_project.id == CrmLead.project_id)
         .outerjoin(req_project, req_project.id == req.c.project_id)
         .where(*where)
@@ -1006,7 +998,7 @@ def report_property_sale(ctx: ReportContext) -> dict:
         summary={
             "Leads": totals["total"] if totals else 0,
             "Sold amount": totals["sold_amount"] if totals else 0,
-            "Amount basis": "amount marked at sale, else the latest negotiation final price",
+            "Amount basis": "amount marked at sale",
         },
     )
 
@@ -1130,114 +1122,7 @@ def report_missed(ctx: ReportContext) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# 13. Deal negotiation
-# --------------------------------------------------------------------------- #
-def report_deal_negotiation(ctx: ReportContext) -> dict:
-    db = ctx.db
-    p = ctx.p
-    creator = aliased(User)
-    approval_status = func.coalesce(ApprovalRequest.status, CrmDealNegotiation.status)
-    where = ctx.lead_clauses(project=False, search=False)
-    where.extend(ctx.utc_range(CrmDealNegotiation.created_at))
-    if p.project_id:
-        where.append(CrmDealNegotiation.project_id == p.project_id)
-    if p.user_id:
-        where.append(CrmDealNegotiation.created_by == p.user_id)
-    if p.status:
-        where.append(approval_status == p.status)
-    if p.search:
-        term = f"%{p.search}%"
-        where.append(or_(search_clause(p.search), CrmDealNegotiation.property_description.ilike(term)))
-    stmt = (
-        select(
-            CrmDealNegotiation.id.label("neg_id"),
-            CrmDealNegotiation.created_at.label("created_at"),
-            CrmLead.id.label("lead_id"),
-            CrmLead.lead_code.label("lead_code"),
-            CrmLead.name.label("lead_name"),
-            CrmDealNegotiation.round_number.label("round_number"),
-            CrmProjectLookup.name.label("project_name"),
-            CrmDealNegotiation.property_description.label("unit"),
-            CrmDealNegotiation.listed_price.label("listed_price"),
-            CrmDealNegotiation.client_offer.label("client_offer"),
-            CrmDealNegotiation.counter_offer.label("counter_offer"),
-            CrmDealNegotiation.final_price.label("final_price"),
-            approval_status.label("status"),
-            ApprovalRequest.current_layer.label("current_layer"),
-            ApprovalRequest.total_layers.label("total_layers"),
-            creator.name.label("creator_name"),
-        )
-        .select_from(CrmDealNegotiation)
-        .join(CrmLead, CrmLead.id == CrmDealNegotiation.lead_id)
-        .outerjoin(ApprovalRequest, ApprovalRequest.id == CrmDealNegotiation.approval_request_id)
-        .outerjoin(CrmProjectLookup, CrmProjectLookup.id == CrmDealNegotiation.project_id)
-        .outerjoin(creator, creator.id == CrmDealNegotiation.created_by)
-        .where(*where)
-    )
-    sort_map = {
-        "created_at": CrmDealNegotiation.created_at,
-        "lead": CrmLead.lead_code,
-        "round": CrmDealNegotiation.round_number,
-        "project": CrmProjectLookup.name,
-        "listed_price": CrmDealNegotiation.listed_price,
-        "client_offer": CrmDealNegotiation.client_offer,
-        "counter_offer": CrmDealNegotiation.counter_offer,
-        "final_price": CrmDealNegotiation.final_price,
-        "status": approval_status,
-        "created_by": creator.name,
-    }
-    rows, total, sort, order = page_sql(ctx, stmt, sort_map, "created_at", tiebreak=CrmDealNegotiation.id)
-    sub = stmt.subquery()
-    status_counts = dict(db.execute(select(sub.c.status, func.count()).group_by(sub.c.status)).all())
-    data = []
-    for row in rows:
-        listed = num(row.listed_price)
-        final = num(row.final_price)
-        discount = round((listed - final) / listed * 100, 1) if listed and row.final_price is not None else None
-        step = (
-            f"Step {row.current_layer} of {row.total_layers}"
-            if row.status == "pending" and row.total_layers
-            else None
-        )
-        data.append(
-            {
-                "created_at": ctx.local_str(row.created_at),
-                "lead": lead_label(row.lead_code, row.lead_name),
-                "lead_id": row.lead_id,
-                "round": row.round_number,
-                "project": row.project_name or "—",
-                "unit": row.unit or "—",
-                "listed_price": money(row.listed_price),
-                "client_offer": money(row.client_offer),
-                "counter_offer": money(row.counter_offer),
-                "final_price": money(row.final_price),
-                "discount": discount,
-                "status": (row.status or "pending").title() + (f" ({step})" if step else ""),
-                "created_by": row.creator_name or "—",
-            }
-        )
-    columns = [
-        column("created_at", "Date", "datetime"),
-        column("lead", "Lead", "lead"),
-        column("round", "Round", "number"),
-        column("project", "Project"),
-        column("unit", "Unit", sortable=False),
-        column("listed_price", "Listed price", "money"),
-        column("client_offer", "Client offer", "money"),
-        column("counter_offer", "Counter offer", "money"),
-        column("final_price", "Final price", "money"),
-        column("discount", "Discount %", "percent", sortable=False),
-        column("status", "Approval status"),
-        column("created_by", "Created by"),
-    ]
-    summary = {"Negotiation rounds": total}
-    for status, count in status_counts.items():
-        summary[(status or "pending").title()] = int(count)
-    return {"columns": columns, "rows": data, "total": total, "sort": sort, "order": order, "summary": summary}
-
-
-# --------------------------------------------------------------------------- #
-# 14 / 15. Call log
+# 13. Call log
 # --------------------------------------------------------------------------- #
 def _call_where(ctx: ReportContext) -> list:
     p = ctx.p
@@ -1447,11 +1332,6 @@ REPORTS: dict[str, dict] = {
         "title": "Missed Follow-up / Visit Report",
         "description": "Overdue follow-ups and missed visits, with days overdue and who owns them.",
         "handler": report_missed,
-    },
-    "deal-negotiation": {
-        "title": "Deal Negotiation Report",
-        "description": "Negotiation rounds, offers, final price and approval state.",
-        "handler": report_deal_negotiation,
     },
     "call-log": {
         "title": "Call Log Report",

@@ -1,4 +1,4 @@
-"""Part C: visits, deal negotiation, junk, customers and mark as sold."""
+"""Part C: visits, junk, customers and mark as sold."""
 
 from datetime import timedelta
 
@@ -7,7 +7,6 @@ from sqlalchemy import select
 from app.core.clock import local_now
 from app.models import (
     CrmCustomer,
-    CrmDealNegotiation,
     CrmLead,
     CrmLeadActivity,
     CrmLeadStageHistory,
@@ -62,22 +61,6 @@ def _schedule(client, headers, lead_id, when, **extra):
         },
     )
     return response
-
-
-def _one_layer_workflow(client, headers, approver_user_id):
-    workflows = client.get("/api/v1/approvals/workflows?search=deal_negotiation", headers=headers).json()["items"]
-    workflow = next(item for item in workflows if item["document_type"] == "deal_negotiation")
-    response = client.put(
-        f"/api/v1/approvals/workflows/{workflow['id']}",
-        headers=headers,
-        json={
-            "name": workflow["name"],
-            "document_type": "deal_negotiation",
-            "is_active": True,
-            "steps": [{"layer": 1, "name": "Sales head", "approver_user_id": approver_user_id}],
-        },
-    )
-    assert response.status_code == 200, response.text
 
 
 # --------------------------------------------------------------------------- #
@@ -278,109 +261,6 @@ def test_visit_scope_sales_executive_cannot_see_others(client, db):
 
 
 # --------------------------------------------------------------------------- #
-# Deal negotiation
-# --------------------------------------------------------------------------- #
-def test_negotiation_rounds_validation_and_auto_approval(client, db):
-    headers = _admin(client)
-    lookups = _lookup_options(client, headers)
-    lead = _create_lead(client, headers, name="Round Lead", mobile="01688000001")
-    project = lookups["projects"][0]["id"]
-    for expected in (1, 2, 3):
-        response = client.post(
-            f"{API}/leads/{lead['id']}/negotiations", headers=headers,
-            json={"project_id": project, "client_offer": 4000000 + expected, "listed_price": 5000000},
-        )
-        assert response.status_code == 201, response.text
-        row = response.json()["negotiation"]
-        assert row["round_number"] == expected
-        # The seeded workflow has no steps, so the request is approved straight away.
-        assert row["status"] == "approved"
-    assert client.post(
-        f"{API}/leads/{lead['id']}/negotiations", headers=headers, json={"project_id": "missing", "client_offer": 1}
-    ).status_code == 422
-    assert client.post(f"{API}/leads/{lead['id']}/negotiations", headers=headers, json={}).status_code == 422
-
-    page = client.get(f"{API}/negotiations?page_size=2&page=2&lead_id={lead['id']}", headers=headers).json()
-    assert page["total"] == 3 and len(page["items"]) == 1
-    assert client.get(f"{API}/negotiations?status=pending", headers=headers).json()["total"] == 0
-
-
-def test_negotiation_approval_sync_on_approve_and_reject(client, db):
-    admin = _admin(client)
-    lookups = _lookup_options(client, admin)
-    approver = _create_sales_user(
-        db, "deal.approver@example.com", "Deal Approver", slug="deal_approver",
-        permissions={"crm": (False, True, True, False), "approvals": (True, True, True, True)},
-    )
-    approver_token = _user_token(client, approver.email)
-    _one_layer_workflow(client, admin, approver.id)
-    lead = _create_lead(client, admin, name="Approval Lead", mobile="01688000002")
-
-    def submit(price):
-        response = client.post(
-            f"{API}/leads/{lead['id']}/negotiations", headers=admin,
-            json={"project_id": lookups["projects"][0]["id"], "client_offer": 100, "final_price": price, "note": "Round"},
-        )
-        assert response.status_code == 201, response.text
-        return response.json()["negotiation"]
-
-    first, second = submit(4500000), submit(4600000)
-    assert first["status"] == "pending" and first["decided_at"] is None
-    assert first["approval_layer"] == 1
-
-    # Pending rounds can still be edited; the edit is audited.
-    edited = client.put(
-        f"{API}/negotiations/{first['id']}", headers=admin,
-        json={"project_id": lookups["projects"][0]["id"], "client_offer": 120, "final_price": 4500000},
-    )
-    assert edited.status_code == 200 and edited.json()["negotiation"]["client_offer"] == 120
-
-    approved = client.post(
-        f"/api/v1/approvals/requests/{first['approval_request_id']}/action", headers=approver_token,
-        json={"action": "approve", "comment": "Fine"},
-    )
-    assert approved.status_code == 200, approved.text
-    rejected = client.post(
-        f"/api/v1/approvals/requests/{second['approval_request_id']}/action", headers=approver_token,
-        json={"action": "reject", "comment": "Too low"},
-    )
-    assert rejected.status_code == 200, rejected.text
-
-    db.expire_all()
-    row1, row2 = db.get(CrmDealNegotiation, first["id"]), db.get(CrmDealNegotiation, second["id"])
-    assert row1.status == "approved" and row1.decided_at is not None
-    assert row2.status == "rejected" and row2.decided_at is not None
-    assert client.get(f"{API}/negotiations?status=approved", headers=admin).json()["total"] == 1
-    assert client.get(f"{API}/negotiations?status=rejected", headers=admin).json()["total"] == 1
-    # Decided rounds are locked.
-    assert client.put(
-        f"{API}/negotiations/{first['id']}", headers=admin, json={"client_offer": 1}
-    ).status_code == 409
-    notes = client.get(f"{API}/leads/{lead['id']}", headers=admin).json()["notes"]
-    assert any("round 1 approved" in item["note"].lower() for item in notes)
-
-
-def test_negotiation_scope(client, db):
-    admin = _admin(client)
-    se1, token1 = _sales(db, client, "neg.one@example.com", "Neg One")
-    se2, token2 = _sales(db, client, "neg.two@example.com", "Neg Two")
-    lead1 = _create_lead(client, admin, name="Neg One Lead", mobile="01699000001")
-    lead2 = _create_lead(client, admin, name="Neg Two Lead", mobile="01699000002")
-    _assign(client, admin, [lead1["id"]], se1.id)
-    _assign(client, admin, [lead2["id"]], se2.id)
-    for lead in (lead1, lead2):
-        assert client.post(f"{API}/leads/{lead['id']}/negotiations", headers=admin, json={"client_offer": 10}).status_code == 201
-    other = client.get(f"{API}/negotiations?lead_id={lead2['id']}", headers=admin).json()["items"][0]
-
-    listing = client.get(f"{API}/negotiations", headers=token1).json()
-    assert listing["total"] == 1 and listing["items"][0]["lead_id"] == lead1["id"]
-    assert client.get(f"{API}/negotiations/{other['id']}", headers=token1).status_code == 404
-    assert client.get(f"{API}/leads/{lead2['id']}/negotiations", headers=token1).status_code == 404
-    assert client.post(f"{API}/leads/{lead2['id']}/negotiations", headers=token1, json={"client_offer": 5}).status_code == 404
-    assert client.put(f"{API}/negotiations/{other['id']}", headers=token1, json={"client_offer": 5}).status_code == 404
-
-
-# --------------------------------------------------------------------------- #
 # Junk and restore
 # --------------------------------------------------------------------------- #
 def test_junk_restore_journey_and_no_undelete(client, db):
@@ -461,7 +341,7 @@ def test_convert_customer_code_journey_duplicate_and_detail(client, db):
     assert client.get(f"{API}/leads/{first['id']}", headers=headers).json()["customer_id"] == customer_id
 
 
-def test_convert_closes_open_visits_and_negotiations(client, db):
+def test_convert_closes_open_visits(client, db):
     headers = _admin(client)
     lookups = _lookup_options(client, headers)
     lead = _create_lead(client, headers, name="Convert Visit", mobile="01722000011")
@@ -485,12 +365,6 @@ def test_convert_closes_open_visits_and_negotiations(client, db):
     assert client.get(f"{API}/visits?bucket=upcoming", headers=headers).json()["total"] == 0
     cancelled = client.get(f"{API}/visits?bucket=cancelled", headers=headers).json()
     assert any(item["id"] == visit["id"] for item in cancelled["items"])
-
-    blocked = client.post(
-        f"{API}/leads/{lead['id']}/negotiations", headers=headers, json={"client_offer": 4000000}
-    )
-    assert blocked.status_code == 409
-    assert blocked.json()["code"] == "lead_converted"
 
 
 def test_customer_scope(client, db):

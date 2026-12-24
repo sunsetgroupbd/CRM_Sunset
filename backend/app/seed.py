@@ -21,7 +21,6 @@ from app.models import (
     CrmArea,
     CrmCampaign,
     CrmCommunicationStatus,
-    CrmDealNegotiation,
     CrmFbLead,
     CrmLead,
     CrmLeadActivity,
@@ -120,9 +119,7 @@ SMS_TEMPLATES = [
 
 PRINT_TEMPLATES: list[tuple[str, str, str]] = []
 
-WORKFLOWS = [
-    ("Deal Negotiation", "deal_negotiation", "Approval layers for negotiated deals."),
-]
+WORKFLOWS: list[tuple[str, str, str]] = []
 
 # role slug -> group code -> (view_all, view, edit, delete)
 ALL = (True, True, True, True)
@@ -311,7 +308,6 @@ def _remove_unused_samples(session: Session) -> None:
     project_refs = [
         (CrmLead, "project_id"),
         (CrmLeadRequirement, "project_id"),
-        (CrmDealNegotiation, "project_id"),
         (CrmFbLead, "project_id"),
         (CrmLeadActivity, "property_project_id"),
     ]
@@ -335,7 +331,7 @@ REMOVED_GROUPS = ["project", "inventory", "requisition", "billing", "reports"]
 REMOVED_MODULES = ["project", "inventory", "requisition", "accounts", "billing", "hrm", "reports"]
 REMOVED_SEQUENCES = ["requisition", "purchase", "voucher", "invoice", "receipt", "work_order", "booking", "salary"]
 REMOVED_PRINT_TEMPLATES = ["receipt", "invoice", "purchase_order", "voucher", "salary_slip"]
-REMOVED_WORKFLOWS = ["requisition", "purchase", "voucher"]
+REMOVED_WORKFLOWS = ["requisition", "purchase", "voucher", "deal_negotiation"]
 
 
 def _remove_non_crm_setup(session: Session) -> None:

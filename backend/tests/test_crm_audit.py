@@ -6,7 +6,6 @@ from sqlalchemy import func, select
 
 from app.core.clock import local_now
 from app.models import AuditLog, CrmLead
-from tests.test_crm_lifecycle import _one_layer_workflow
 from tests.test_crm import (
     _create_lead,
     _create_sales_user,
@@ -125,22 +124,6 @@ def test_every_crm_mutation_writes_an_audit_row_with_an_entity_id(client, db):
     call("visit missed", "POST", f"/visits/{visits[2]}/missed")
     call("visit complete", "POST", f"/visits/{visits[0]}/complete", {"outcome": "Liked it", "next_activity_type": "stop"})
     call("visit delete", "DELETE", f"/visits/{visits[3]}")
-
-    # --- negotiations --------------------------------------------------------
-    # With an approval step set up, a negotiation waits for approval and can still be edited.
-    _one_layer_workflow(client, headers, leader.id)
-    owned = _create_lead(client, headers, name="Audit Owned", mobile="01711110007", assigned_sr_id=se.id)
-    se_headers = _user_token(client, "audit.se@example.com")
-    negotiation = call(
-        "negotiation create", "POST", f"/leads/{owned['id']}/negotiations",
-        {"project_id": lookups["projects"][0]["id"], "client_offer": 4500000, "listed_price": 5000000},
-        as_headers=se_headers,
-    )
-    call(
-        "negotiation update", "PUT", f"/negotiations/{negotiation['negotiation']['id']}",
-        {"project_id": lookups["projects"][0]["id"], "client_offer": 4600000, "listed_price": 5000000},
-        as_headers=se_headers,
-    )
 
     # --- sms / facebook ------------------------------------------------------
     call(

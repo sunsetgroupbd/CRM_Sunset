@@ -15,7 +15,6 @@ from app.models import (
     CrmCampaign,
     CrmCommunicationStatus,
     CrmCustomer,
-    CrmDealNegotiation,
     CrmFbLead,
     CrmLead,
     CrmLeadActivity,
@@ -83,7 +82,6 @@ USAGE = {
     "projects": [
         (CrmLead, "project_id"),
         (CrmLeadRequirement, "project_id"),
-        (CrmDealNegotiation, "project_id"),
         (CrmFbLead, "project_id"),
         (CrmLeadActivity, "property_project_id"),
     ],

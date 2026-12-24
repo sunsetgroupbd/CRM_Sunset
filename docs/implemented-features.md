@@ -19,14 +19,13 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
 | Leads, lead detail, follow-up, bulk actions | `/crm/leads`, `/crm/leads/[leadId]` | Done |
 | Follow-up queue and workspace | `/crm/follow-ups`, `/crm/leads/[leadId]/follow-up` | Done |
 | Visits (list, calendar, summary) | `/crm/visits` | Done |
-| Negotiations (approval workflow) | `/crm/negotiations` | Done |
 | Customers | `/crm/customers`, `/crm/customers/[customerId]` | Done |
 | Junk leads, restore, deleted leads | `/crm/junk` | Done |
 | Transfers history | `/crm/transfers` | Done |
 | Excel and fair CSV import (+ file-name owner/category) | `/crm/imports` | Done |
 | SMS queue and templates | `/crm/sms` | Not connected |
 | Facebook Leads inbox | `/crm/facebook` | Not connected |
-| Reports (15 reports, Excel + PDF export) | `/crm/reports` | Done |
+| Reports (14 reports, Excel + PDF export) | `/crm/reports` | Done |
 | Phone app call-log sync | API only | Done (API) |
 | CRM Setup (masters, teams, auto-assign) | `/crm/settings` | Done |
 | Users, employees, roles, approvals, audit, settings | `/settings/*` | Done |
@@ -55,7 +54,7 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
 - **Lead list** (`/crm/leads`): search, 16 filters, sort, page sizes, bulk bar, Excel export, URL deep
   links. Lead code `L` + 6 digits (`L000001`).
 - **Lead detail** (`/crm/leads/[leadId]`): header with quick actions, stage journey, tabs for
-  follow-ups, visits, attachments, requirements, SMS, email, call log, notes, negotiation and
+  follow-ups, visits, attachments, requirements, SMS, email, call log, notes and
   assignment history.
 - **Follow-ups:** workspace, queue (due today, overdue, upcoming, completed, untouched), saving a
   follow-up adds history, updates last/next activity and moves the stage when the communication
@@ -65,11 +64,9 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
   transfer history, trash/restore.
 - **Call log:** manual calls now; phone-app calls can be synced (see section 3).
 
-### Part C — Visits, negotiation, junk, customers
+### Part C — Visits, junk, customers
 - **Visits:** list, calendar by day, employee summary, missed highlighted; schedule, complete, cancel,
   mark missed; missed visits computed from date/status.
-- **Negotiations:** rounds on a lead; status changes run through the `deal_negotiation` approval
-  workflow; editable while pending.
 - **Junk / restore / delete / undelete**, **Convert to Customer** (`CUS-` numbering), **Mark as Sold**
   (permission `crm_sold`).
 - **Customers:** list and detail, created from converted leads and imports.
@@ -89,11 +86,11 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
   list/update/convert/transfer/delete/test, lead performance. Webhook returns "not connected" until
   credentials are saved; native Meta payloads create no inbox rows until the Graph API fetch is added.
 
-### Part E — Dashboard and 15 reports
+### Part E — Dashboard and 14 reports
 - **Dashboard** (`/crm`, `/dashboard`): date filter, stage cards, Total/Junk/Sold/Converted,
   to-do tabs with Missed/Next, calendar counts, Lead Source, Lead Category, Funnel, Top Performers,
   scope and date range stated; cards link to filtered lead lists.
-- **15 reports** (`/crm/reports`, `/crm/reports/[slug]`): date filter, user/team/source/stage filters,
+- **14 reports** (`/crm/reports`, `/crm/reports/[slug]`): date filter, user/team/source/stage filters,
   search, sort, server pagination, DB-side aggregation, Excel + PDF export:
   1. Call Report
   2. Call Details Report
@@ -107,14 +104,13 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
   10. Sales Probability Report
   11. Flat / Land Sale Report (limits note until property inventory)
   12. Missed Follow-up / Visit Report
-  13. Deal Negotiation Report
-  14. Call Log Report
-  15. Call Log Details Report
+  13. Call Log Report
+  14. Call Log Details Report
 
 ### Part F — Hardening
 - Every CRM create/update/delete writes an audit row with an entity id.
 - Scope-matrix tests cover Sales Executive A/B, Team Leader, Customer Representative and CRM Admin
-  across leads, detail, export, visits, summary, calendar, negotiations, customers, transfers, call
+  across leads, detail, export, visits, summary, calendar, customers, transfers, call
   logs, SMS logs, follow-up queue, attachments, dashboard and user-wise report.
 - No demo/sample data in seed; seed is safe to repeat.
 - Business times are naive Asia/Dhaka; `created_at` / `call_time` are UTC.
@@ -167,10 +163,10 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
 
 ## 5. Where to look in the code
 
-- Backend routes: `backend/app/api/v1/crm/` (leads, visits, negotiations, customers, imports, SMS,
+- Backend routes: `backend/app/api/v1/crm/` (leads, visits, customers, imports, SMS,
   Facebook, dashboard, call sync, config, exports, `reports/`).
 - Backend services: `backend/app/services/` (`crm_assignment`, `crm_bulk`, `crm_followup`,
-  `crm_funnel`, `crm_negotiation`, `employees`, `supabase_auth`, `supabase_users`, `sms_utils`).
+  `crm_funnel`, `employees`, `supabase_auth`, `supabase_users`, `sms_utils`).
 - Frontend pages: `frontend/src/app/(app)/crm/` and `frontend/src/app/(app)/settings/`.
 - Tests: `backend/tests/test_crm*.py`, `test_auth.py`, `test_permissions.py`,
   `test_user_employee_link.py`, `test_supabase_login.py`, `test_seed.py`, `test_numbering.py`,

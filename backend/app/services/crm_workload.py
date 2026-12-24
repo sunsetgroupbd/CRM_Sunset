@@ -3,9 +3,9 @@
 Visibility follows the rest of the CRM: a user sees their own workload, an active
 team leader sees the team's, and ``view_all`` sees everyone. Rebalancing is
 deliberately conservative. Only stale or untouched leads move, never a lead with
-an imminent follow-up, a scheduled visit, a pending negotiation, or a recent
-assignment. Every move writes assignment history, one audit row and a short
-notification to the people involved.
+an imminent follow-up, a scheduled visit, or a recent assignment. Every move
+writes assignment history, one audit row and a short notification to the people
+involved.
 
 All counting and grouping happens in SQL; only the small aggregated result sets
 are handled in Python.
@@ -35,7 +35,6 @@ from app.core.errors import AppError, permission_denied
 from app.core.permissions import can_view_all, get_permissions
 from app.models import (
     CrmArea,
-    CrmDealNegotiation,
     CrmLead,
     CrmLeadActivity,
     CrmLeadAssignment,
@@ -668,12 +667,6 @@ def _candidates(
     field = CrmLead.assigned_sr_id if role == "sr" else CrmLead.assigned_cr_id
     recent_cutoff = now_utc() - timedelta(days=rules["recent_move_days"])
     guard = now + timedelta(hours=rules["upcoming_guard_hours"])
-    pending_negotiation = exists(
-        select(1).where(
-            CrmDealNegotiation.lead_id == CrmLead.id,
-            CrmDealNegotiation.status == "pending",
-        )
-    )
     recent_move = exists(
         select(1).where(
             CrmLeadAssignment.lead_id == CrmLead.id,
@@ -692,7 +685,6 @@ def _candidates(
         CrmLead.status == "active",
         CrmLead.is_deleted.is_(False),
         CrmLead.lead_date <= today - timedelta(days=rules["min_age_days"]),
-        not_(pending_negotiation),
         not_(recent_move),
         not_(visit_soon),
     )

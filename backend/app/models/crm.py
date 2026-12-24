@@ -345,7 +345,13 @@ class CrmVisit(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, onupdate=now_utc, nullable=False)
 
 
-class CrmDealNegotiation(Base):
+class LegacyCrmDealNegotiation(Base):
+    """Legacy table kept so existing negotiation rows stay untouched.
+
+    The Deal Negotiation feature was removed from the app and API. The table
+    stays in the schema so no migration drops or rewrites existing data.
+    """
+
     __tablename__ = "crm_deal_negotiations"
     __table_args__ = (Index("ix_crm_deal_negotiations_lead_id", "lead_id"),)
 

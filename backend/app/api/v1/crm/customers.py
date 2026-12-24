@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_permission
 from app.api.utils import count_query, page_dict
 from app.api.v1.crm.common import customer_payload, decorate_lead, scoped_lead_ids, stage_name, user_names
-from app.api.v1.crm.leads import _negotiation_rows
 from app.core.database import get_db
 from app.core.errors import not_found
 from app.core.permissions import can_view_all
@@ -69,7 +68,6 @@ def customer_detail(
     data["stage_journey"] = []
     data["activity_count"] = 0
     data["visit_count"] = 0
-    data["negotiations"] = []
     # The same-mobile customers help staff spot duplicates.
     data["same_mobile_count"] = int(
         db.scalar(select(func.count()).select_from(CrmCustomer).where(CrmCustomer.mobile == row.mobile, CrmCustomer.id != row.id))
@@ -109,5 +107,4 @@ def customer_detail(
         data["visit_count"] = int(
             db.scalar(select(func.count()).select_from(CrmVisit).where(CrmVisit.lead_id == lead.id)) or 0
         )
-        data["negotiations"] = _negotiation_rows(db, lead_id=lead.id)
     return data

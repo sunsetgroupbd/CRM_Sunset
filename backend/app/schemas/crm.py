@@ -229,25 +229,6 @@ class VisitCancelPayload(BaseModel):
     reason: str = Field(min_length=2, max_length=255)
 
 
-class NegotiationPayload(BaseModel):
-    project_id: str | None = None
-    property_description: str | None = Field(default=None, max_length=255)
-    client_offer: float | None = Field(default=None, ge=0)
-    counter_offer: float | None = Field(default=None, ge=0)
-    listed_price: float | None = Field(default=None, ge=0)
-    final_price: float | None = Field(default=None, ge=0)
-    note: str | None = Field(default=None, max_length=500)
-
-    @model_validator(mode="after")
-    def _needs_something(self):
-        if not any(
-            value is not None
-            for value in (self.client_offer, self.counter_offer, self.listed_price, self.final_price)
-        ) and not (self.property_description or "").strip():
-            raise ValueError("Enter at least one price or a property description for this negotiation round.")
-        return self
-
-
 class JunkPayload(BaseModel):
     reason: str = Field(min_length=2, max_length=255)
 
