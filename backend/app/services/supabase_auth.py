@@ -29,6 +29,9 @@ class SupabaseAccount:
     active: bool
     role: str = ""
     joining_date: date | None = None
+    profile_active: bool = True
+    banned: bool = False
+    deleted: bool = False
 
 
 _SELECT = """
@@ -38,6 +41,10 @@ _SELECT = """
     join auth.users u on u.id = p.id
 """
 _LOOKUP = text(_SELECT + " where upper(trim(p.employee_id)) = :job_id limit 2")
+_LOOKUP_ALL = text(_SELECT + " where upper(trim(p.employee_id)) = :job_id order by p.employee_id")
+_LOOKUP_EMAIL = text(
+    _SELECT + " where lower(coalesce(p.email, u.email)) = :email order by p.employee_id limit 10"
+)
 _ALL = text(_SELECT + " where coalesce(trim(p.employee_id), '') <> '' order by p.employee_id")
 
 _engine: Engine | None = None
@@ -99,18 +106,49 @@ def list_accounts() -> list[SupabaseAccount]:
     return [_account(row) for row in rows]
 
 
+def lookup_accounts(job_id: str) -> list[SupabaseAccount]:
+    """All Supabase logins for a Job ID (for diagnostics). Read-only."""
+    value = (job_id or "").strip().upper()
+    if not value:
+        return []
+    try:
+        with _get_engine().connect() as conn:
+            rows = conn.execute(_LOOKUP_ALL, {"job_id": value}).all()
+    except SQLAlchemyError as exc:
+        raise SupabaseUnavailable(str(exc.__class__.__name__)) from exc
+    return [_account(row) for row in rows]
+
+
+def find_accounts_by_email(email: str) -> list[SupabaseAccount]:
+    """Supabase logins using this email (for diagnostics). Read-only."""
+    value = (email or "").strip().lower()
+    if not value:
+        return []
+    try:
+        with _get_engine().connect() as conn:
+            rows = conn.execute(_LOOKUP_EMAIL, {"email": value}).all()
+    except SQLAlchemyError as exc:
+        raise SupabaseUnavailable(str(exc.__class__.__name__)) from exc
+    return [_account(row) for row in rows]
+
+
 def _account(row) -> SupabaseAccount:
     now = datetime.now(timezone.utc)
+    profile_active = bool(row.is_active)
     banned = row.banned_until is not None and _aware(row.banned_until) > now
+    deleted = row.deleted_at is not None
     return SupabaseAccount(
         job_id=str(row.employee_id).strip(),
         full_name=(row.full_name or "").strip() or str(row.employee_id).strip(),
         email=(row.email or "").strip().lower() or None,
         phone=(row.mobile_phone or "").strip() or None,
         password_hash=row.encrypted_password or "",
-        active=bool(row.is_active) and not banned and row.deleted_at is None,
+        active=profile_active and not banned and not deleted,
         role=(row.role or "").strip().upper(),
         joining_date=row.joining_date,
+        profile_active=profile_active,
+        banned=banned,
+        deleted=deleted,
     )
 
 
