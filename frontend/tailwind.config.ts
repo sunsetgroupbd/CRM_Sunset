@@ -43,6 +43,8 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
+          "var(--font-inter)",
+          "var(--font-bangla)",
           "Inter",
           "Hind Siliguri",
           "ui-sans-serif",

@@ -110,6 +110,12 @@
     @apply bg-background text-ink font-sans text-base antialiased;
   }
 
+  /* Equal-width digits so numbers line up in table columns. */
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
+  }
+
   * {
     @apply border-border;
   }
