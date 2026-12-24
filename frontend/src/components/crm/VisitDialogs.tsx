@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { toOptions, useCrmLookups } from "@/components/crm/useCrmData";
+import { toOptions, useAssignableUsers, useCrmLookups, userOptions } from "@/components/crm/useCrmData";
 import { Button } from "@/components/ui/Button";
 import { FormModal } from "@/components/ui/FormModal";
 import { Input } from "@/components/ui/Input";
@@ -48,6 +48,7 @@ type DialogProps = {
 
 export function CompleteVisitModal({ visit, onClose, onSaved, onError }: DialogProps) {
   const { lookups } = useCrmLookups();
+  const { users } = useAssignableUsers();
   const [outcome, setOutcome] = useState("");
   const [statusId, setStatusId] = useState("");
   const [nextType, setNextType] = useState("follow_up");
@@ -56,6 +57,8 @@ export function CompleteVisitModal({ visit, onClose, onSaved, onError }: DialogP
     date.setDate(date.getDate() + 3);
     return datetimeLocalValue(date);
   });
+  const [nextAssignee, setNextAssignee] = useState("");
+  const [visitPlaceId, setVisitPlaceId] = useState("");
   const [nextNote, setNextNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -72,6 +75,8 @@ export function CompleteVisitModal({ visit, onClose, onSaved, onError }: DialogP
         communication_status_id: statusId || defaultStatus || null,
         next_activity_type: nextType,
         next_activity_at: nextType === "stop" ? null : nextAt,
+        next_assignee_id: nextType === "stop" ? null : nextAssignee || null,
+        visit_place_id: nextType === "visit" ? visitPlaceId || null : null,
         next_note: nextType === "stop" ? null : nextNote.trim() || null,
       });
       onSaved(result.message);
@@ -130,6 +135,20 @@ export function CompleteVisitModal({ visit, onClose, onSaved, onError }: DialogP
         {nextType !== "stop" && (
           <>
             <Input label="Next date and time" type="datetime-local" value={nextAt} onChange={(event) => setNextAt(event.target.value)} />
+            {nextType === "visit" && (
+              <Select
+                label="Visit place"
+                value={visitPlaceId}
+                onChange={(event) => setVisitPlaceId(event.target.value)}
+                options={toOptions(lookups["visit-places"], "Choose a place")}
+              />
+            )}
+            <Select
+              label="Assign next activity to"
+              value={nextAssignee}
+              onChange={(event) => setNextAssignee(event.target.value)}
+              options={userOptions(users, "Current owner")}
+            />
             <Input label="Note for the next activity" value={nextNote} onChange={(event) => setNextNote(event.target.value)} />
           </>
         )}

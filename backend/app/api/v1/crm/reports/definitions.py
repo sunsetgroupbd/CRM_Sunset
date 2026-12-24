@@ -203,11 +203,29 @@ def report_user_wise(ctx: ReportContext) -> dict:
         select(
             sr,
             func.count(CrmLead.id),
-            func.sum(case((CrmLead.status == "converted", 1), else_=0)),
-            func.sum(case((CrmLead.sold_at.is_not(None), 1), else_=0)),
             func.sum(case((and_(CrmLead.status == "active", CrmLead.last_activity_at.is_(None)), 1), else_=0)),
         )
         .where(*ctx.lead_clauses(use_lead_date=True, team=False), *ctx.user_filter(sr))
+        .group_by(sr)
+    ).all()
+    converted_rows = db.execute(
+        select(sr, func.count(CrmLead.id))
+        .where(
+            *ctx.lead_clauses(use_lead_date=False, team=False),
+            *ctx.user_filter(sr),
+            CrmLead.status == "converted",
+            *ctx.utc_range(CrmLead.converted_at),
+        )
+        .group_by(sr)
+    ).all()
+    sold_rows = db.execute(
+        select(sr, func.count(CrmLead.id))
+        .where(
+            *ctx.lead_clauses(use_lead_date=False, team=False),
+            *ctx.user_filter(sr),
+            CrmLead.sold_at.is_not(None),
+            *ctx.date_range(CrmLead.sold_date),
+        )
         .group_by(sr)
     ).all()
     activity_rows = db.execute(
@@ -241,9 +259,13 @@ def report_user_wise(ctx: ReportContext) -> dict:
             {"user_id": user_id, "leads": 0, "converted": 0, "sold": 0, "untouched": 0, "follow_ups": 0, "calls": 0, "visits": 0},
         )
 
-    for user_id, leads, converted, sold, untouched in lead_rows:
+    for user_id, leads, untouched in lead_rows:
         row = entry(user_id)
-        row.update(leads=int(leads), converted=int(converted or 0), sold=int(sold or 0), untouched=int(untouched or 0))
+        row.update(leads=int(leads), untouched=int(untouched or 0))
+    for user_id, count in converted_rows:
+        entry(user_id)["converted"] = int(count)
+    for user_id, count in sold_rows:
+        entry(user_id)["sold"] = int(count)
     for user_id, kind, count in activity_rows:
         row = entry(user_id)
         if kind == "call":
@@ -1378,7 +1400,7 @@ REPORTS: dict[str, dict] = {
         "title": "User Wise Report",
         "description": "Leads, calls, follow-ups, visits, converted, sold and untouched leads per user.",
         "handler": report_user_wise,
-        "limits_note": "Leads, converted, sold and untouched count leads created in the date range. Calls, follow-ups and visits count work done in the date range.",
+        "limits_note": "Leads and untouched count leads created in the date range. Converted and sold count conversions and sales dated in the date range. Calls, follow-ups and visits count work done in the date range.",
     },
     "user-activity": {
         "title": "User Activity Report",

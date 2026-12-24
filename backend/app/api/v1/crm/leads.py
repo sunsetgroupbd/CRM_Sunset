@@ -47,6 +47,7 @@ from app.models import (
     CrmLeadStage,
     CrmLeadStageHistory,
     CrmVisit,
+    CrmVisitStatus,
     MessageLog,
     User,
 )
@@ -1066,6 +1067,23 @@ def _convert_lead(
     lead.updated_by = user.id
     lead.next_activity_at = None
     lead.next_activity_type = None
+    lead.next_activity_note = None
+    lead.next_assignee_id = None
+
+    # Open visits (Scheduled or Missed) cannot be completed once the lead is a customer.
+    visit_statuses = db.scalars(select(CrmVisitStatus)).all()
+    status_names = {row.id: row.name for row in visit_statuses}
+    cancelled = next((row for row in visit_statuses if row.name == "Cancelled"), None)
+    for visit in db.scalars(select(CrmVisit).where(CrmVisit.lead_id == lead.id)).all():
+        current = status_names.get(visit.visit_status_id or "", "Scheduled")
+        if visit.visit_status_id is None or current in ("Scheduled", "Missed"):
+            if cancelled is not None:
+                visit.visit_status_id = cancelled.id
+            visit.cancel_reason = "Lead converted to customer"
+            record_audit(
+                db, user.id, "cancel", "crm_visit", visit.id,
+                new_values={"reason": "Lead converted to customer", "source": "conversion"},
+            )
     db.add(
         CrmLeadStageHistory(
             lead_id=lead.id,

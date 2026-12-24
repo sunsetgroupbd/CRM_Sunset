@@ -325,7 +325,7 @@ export default function LeadDetailPage() {
                   Attachment
                 </Button>
               )}
-              {can("crm_sold", "edit") && lead.status === "active" && !lead.sold_at && (
+              {can("crm_sold", "edit") && lead.status !== "junk" && !lead.sold_at && (
                 <Button variant="secondary" onClick={() => setDialog("sold")}>
                   Mark as Sold
                 </Button>
@@ -504,7 +504,7 @@ export default function LeadDetailPage() {
             <CardHeader
               title="Visits"
               action={
-                canEdit ? (
+                canEdit && lead.status === "active" ? (
                   <Button size="sm" onClick={() => setDialog("visit")} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
                     Schedule visit
                   </Button>
@@ -735,7 +735,7 @@ export default function LeadDetailPage() {
             <CardHeader
               title="Deal negotiation"
               action={
-                canEdit ? (
+                canEdit && lead.status === "active" ? (
                   <Button size="sm" onClick={() => setDialog("negotiation")} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
                     New round
                   </Button>

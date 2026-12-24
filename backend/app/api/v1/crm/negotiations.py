@@ -37,6 +37,8 @@ def create_negotiation(
     lead = get_lead(db, user, lead_id)
     if lead.status == "junk":
         raise AppError(409, "This lead is in the junk list. Restore the lead first.", "lead_is_junk")
+    if lead.status == "converted":
+        raise AppError(409, "This lead is already a customer, so new negotiation rounds are closed.", "lead_converted")
     _validate(db, payload)
     last_round = db.scalar(
         select(func.max(CrmDealNegotiation.round_number)).where(CrmDealNegotiation.lead_id == lead.id)

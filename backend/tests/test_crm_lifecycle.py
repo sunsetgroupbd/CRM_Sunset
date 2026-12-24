@@ -158,6 +158,38 @@ def test_visit_complete_writes_activity_stage_and_next_activity(client, db):
     assert missing_date.status_code == 422
 
 
+def test_visit_complete_next_visit_keeps_place_and_assignee(client, db):
+    headers = _admin(client)
+    lookups = _lookup_options(client, headers)
+    sales, _token = _sales(db, client, "next.visit@example.com", "Next Visit SE")
+    lead = _create_lead(client, headers, name="Next Visit Lead", mobile="01644444444")
+    visit = _schedule(client, headers, lead["id"], _now(db) + timedelta(days=1)).json()
+    place = lookups["visit-places"][0]
+    next_at = (_now(db) + timedelta(days=4)).replace(microsecond=0).isoformat()
+
+    done = client.post(
+        f"{API}/visits/{visit['id']}/complete", headers=headers,
+        json={
+            "outcome": "Client wants a second showing with family",
+            "communication_status_id": _status(lookups, "Interested")["id"],
+            "next_activity_type": "visit",
+            "next_activity_at": next_at,
+            "next_assignee_id": sales.id,
+            "visit_place_id": place["id"],
+            "next_note": "Bring floor plan",
+        },
+    )
+    assert done.status_code == 200, done.text
+    detail = client.get(f"{API}/leads/{lead['id']}", headers=headers).json()
+    created = next(item for item in detail["visits"] if item["id"] != visit["id"])
+    assert created["status"] == "Scheduled"
+    assert created["visit_place_id"] == place["id"]
+    assert created["visit_place_name"] == place["name"]
+    assert created["assigned_user_id"] == sales.id
+    assert created["assigned_user_name"] == sales.name
+    assert created["note"] == "Bring floor plan"
+
+
 def test_visit_cancel_clears_lead_next_activity(client, db):
     headers = _admin(client)
     lead = _create_lead(client, headers, name="Cancel Lead", mobile="01633333333")
@@ -427,6 +459,38 @@ def test_convert_customer_code_journey_duplicate_and_detail(client, db):
     assert any(item["reason"] == "conversion" for item in detail["stage_journey"])
     assert client.get(f"{API}/customers?search={customer.customer_code}", headers=headers).json()["total"] == 1
     assert client.get(f"{API}/leads/{first['id']}", headers=headers).json()["customer_id"] == customer_id
+
+
+def test_convert_closes_open_visits_and_negotiations(client, db):
+    headers = _admin(client)
+    lookups = _lookup_options(client, headers)
+    lead = _create_lead(client, headers, name="Convert Visit", mobile="01722000011")
+    place = lookups["visit-places"][0]["id"]
+    visit = _schedule(
+        client, headers, lead["id"], _now(db) + timedelta(days=1),
+        visit_place_id=place, note="Site visit",
+    ).json()
+    assert visit["status"] == "Scheduled"
+
+    done = client.post(f"{API}/leads/{lead['id']}/convert", headers=headers, json={})
+    assert done.status_code == 200, done.text
+    detail = client.get(f"{API}/leads/{lead['id']}", headers=headers).json()
+    assert detail["status"] == "converted"
+    assert detail["next_activity_at"] is None and detail["next_activity_type"] is None
+    assert detail["next_activity_note"] is None and detail["next_assignee_id"] is None
+    closed = next(item for item in detail["visits"] if item["id"] == visit["id"])
+    assert closed["status"] == "Cancelled"
+    assert closed["cancel_reason"] == "Lead converted to customer"
+
+    assert client.get(f"{API}/visits?bucket=upcoming", headers=headers).json()["total"] == 0
+    cancelled = client.get(f"{API}/visits?bucket=cancelled", headers=headers).json()
+    assert any(item["id"] == visit["id"] for item in cancelled["items"])
+
+    blocked = client.post(
+        f"{API}/leads/{lead['id']}/negotiations", headers=headers, json={"client_offer": 4000000}
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] == "lead_converted"
 
 
 def test_customer_scope(client, db):

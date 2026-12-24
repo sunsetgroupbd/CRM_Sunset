@@ -161,11 +161,14 @@ function VisitsWorkspace() {
     if (!can("crm", "edit") || !visitIsOpen(visit)) {
       return <span className="text-xs text-muted">{visit.completed_at ? `Visited ${formatDate(visit.completed_at)}` : ""}</span>;
     }
+    const canComplete = visit.lead_status !== "converted" && visit.lead_status !== "junk";
     return (
       <div className="flex items-center gap-2">
-        <Button size="sm" variant="secondary" onClick={() => setCompleting(visit)}>
-          Complete
-        </Button>
+        {canComplete && (
+          <Button size="sm" variant="secondary" onClick={() => setCompleting(visit)}>
+            Complete
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={() => setCancelling(visit)}>
           Cancel
         </Button>

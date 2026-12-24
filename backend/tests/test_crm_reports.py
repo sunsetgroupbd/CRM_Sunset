@@ -190,7 +190,7 @@ def world(db):
     call(se1, "8", "outgoing", 500)  # junk lead: excluded
     call(se1, "2", "missed", 0, when=now_utc() - timedelta(days=10))
     db.commit()
-    return {"today": today, "se1": se1, "se2": se2, "tl": tl, "team": team, "leads": leads, "project": project}
+    return {"today": today, "se1": se1, "se2": se2, "tl": tl, "team": team, "leads": leads, "project": project, "db": db}
 
 
 def _admin(client):
@@ -273,6 +273,18 @@ def test_user_wise_totals(client, world):
     ranged = _report(client, headers, "user-wise", date_from=today, date_to=today)
     assert _row(ranged, "user", "Sales One")["leads"] == 3
     assert _row(ranged, "user", "Sales One")["calls"] == 2  # today's calls on leads 1 and 3
+    # Conversions and sales count by their own dates, even when the lead is older than the range.
+    old = world["leads"]["1"]
+    old.status = "converted"
+    old.converted_at = now_utc()
+    old.sold_at = now_utc()
+    old.sold_date = world["today"]
+    world["db"].commit()
+    ranged = _report(client, headers, "user-wise", date_from=today, date_to=today)
+    one = _row(ranged, "user", "Sales One")
+    assert (one["leads"], one["converted"], one["sold"]) == (3, 1, 1)
+    two = _row(ranged, "user", "Sales Two")
+    assert (two["converted"], two["sold"]) == (1, 1)
 
 
 def test_user_activity_by_user_and_by_day(client, world):
