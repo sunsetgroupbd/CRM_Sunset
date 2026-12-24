@@ -1,9 +1,10 @@
 # Sunset CRM
 
 A single-company real-estate CRM for **Sunset Group**: authentication, permissions,
-approvals, settings and audit history, plus the CRM module. The Dashboard shows live
-CRM data. Later modules (Project, Inventory, Accounts, Billing, HRM) are not in the
-navigation until they are built.
+approvals, settings and audit history, plus the CRM module (leads, follow-ups, visits,
+customers, imports, reports, and in-app follow-up reminders and summaries). The
+Dashboard shows live CRM data. Later modules (Project, Inventory, Accounts, Billing,
+HRM) are not in the navigation until they are built.
 
 ## Stack
 
@@ -12,28 +13,29 @@ navigation until they are built.
 | Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS, lucide-react |
 | Backend | FastAPI, Python 3.12, SQLAlchemy 2, Alembic, Pydantic v2 |
 | Database | SQLite for local development, PostgreSQL for production |
-| Auth | JWT access tokens + rotating hashed refresh tokens; bcrypt passwords |
+| Auth | Job ID + password; JWT access tokens + rotating hashed refresh tokens; bcrypt passwords; optional read-only Supabase sign-in check |
 
 ## Repository layout
 
 ```
 Sunset_CRM/
 ├── backend/                 FastAPI application, models, routers, seed, tests
-│   ├── alembic/             Single Phase 0 migration
+│   ├── alembic/             Alembic migrations (upgrade with `alembic upgrade head`)
 │   ├── app/
-│   │   ├── api/v1/          Auth, organization, employees, users, roles,
-│   │   │                    approvals, settings, notifications/audit/files
+│   │   ├── api/v1/          Auth, organization, employees, users, roles, approvals,
+│   │   │                    settings, notifications/audit/files, and CRM routers
 │   │   ├── core/            Config, database, security, permissions, audit,
-│   │   │                    numbering, errors
-│   │   ├── models/          27 Phase 0 tables
+│   │   │                    numbering, clock, errors
+│   │   ├── models/          Core, CRM and supporting tables
 │   │   ├── schemas/         Pydantic request/response contracts
-│   │   └── services/        Approval engine and numbering service
+│   │   └── services/        Approval and numbering, CRM follow-up, reminders,
+│   │                        assignment, workload, imports and auth helpers
 │   └── tests/               Pytest API and service tests
 ├── frontend/                Next.js application
 │   └── src/
-│       ├── app/             Login, dashboard, settings, placeholders, auth routes
-│       ├── components/      UI primitives, layout, settings screens, brand mark
-│       └── lib/             API client, formatters, types
+│       ├── app/             Login, dashboard, CRM, settings and auth routes
+│       ├── components/      UI primitives, layout, CRM/settings screens, brand mark
+│       └── lib/             API client, formatters, notification links, types
 ├── docs/                    Design docs, prompt, generated reference schema
 ├── docker-compose.yml       PostgreSQL + backend + frontend
 └── .env.compose.example     Compose environment template
@@ -154,22 +156,46 @@ and 14 reports. SMS sending and live Facebook sync are **not connected yet** (se
 
 ```bash
 cd backend
-.\.venv\Scripts\python.exe -m alembic upgrade head      # CRM tables (migration dea34aa94cb9)
+.\.venv\Scripts\python.exe -m alembic upgrade head      # CRM and other tables
 .\.venv\Scripts\python.exe -m app.seed                   # masters, 17 stages, statuses + mappings, roles (safe to repeat)
 ```
 
-An older local database that already ran an earlier draft of the CRM migration must be recreated
-(delete `sunset_erp.db*`, then run the two commands above).
+If a local database was created from an older draft schema, use a fresh database file (for example
+`DATABASE_URL=sqlite:///./sunset_crm.db`) or recreate `sunset_erp.db*` before running the two commands above.
 
 ### Main screens
 
-Everything lives under **CRM** in the sidebar: Dashboard (`/crm`), Leads and lead detail (`/crm/leads`),
-Follow-ups queue, Visits (list + calendar), Customers, Junk Leads, Transfers (history),
-Import (Excel and CSV fair), SMS Queue, Facebook Inbox, Reports (14) and CRM Settings (masters, stages,
-statuses, teams, auto-assign). Dashboard cards link to the lead list with filters, for example
-`/crm/leads?status=converted`, `?lead_type=sold`, `?stage_id=...` and `?new=1` (opens the new-lead form).
+The sidebar lists Dashboard and the CRM sections directly, grouped Sales / Marketing / Manage:
+Dashboard (`/crm`), Leads and lead detail (`/crm/leads`), Follow-ups queue, Visits (list + calendar),
+Customers, Junk Leads, Transfers (history), Import (Excel and CSV fair), SMS Queue, Facebook Inbox,
+Reports (14) and CRM Settings (masters, stages, statuses, teams, auto-assign). Dashboard cards link to
+the lead list with filters, for example `/crm/leads?status=converted`, `?lead_type=sold`,
+`?stage_id=...` and `?new=1` (opens the new-lead form).
 
-### API overview (`/api/v1/crm/...`)
+### Follow-up reminders
+
+The notification bell (polled every 60 seconds) and **Settings → Notifications** show in-app follow-up
+reminders. No SMS, email or push messages are sent.
+
+- **Personal reminders:** one per scheduled follow-up, 15 minutes before `next_activity_at`; if the first
+  poll happens after the due time, the reminder uses overdue wording. The owner is the next assignee,
+  otherwise the assigned SE, assigned CR, or creator of an unassigned lead — only if that user is active,
+  has CRM view permission and can see the lead. Clicking opens the lead.
+- **Daily summaries:** CRM `view_all` users and active team leaders get one scoped summary per local day
+  after 09:00 Asia/Dhaka, showing due today, overdue, unassigned and the top 3 overdue employees
+  (`+N more`). Team leaders see only their own/team leads and get the title
+  `Team follow-up summary — 24 Dec`. Clicking opens the Follow-up queue on Overdue when there is overdue
+  work, otherwise Due today.
+- **Cleanup:** unread personal reminders are cleared when the schedule, owner, lead status, assignment or
+  visit changes (reschedule, stop, completion, junk, conversion, delete, transfer, sale).
+- **Rollout safety:** reminders only start for schedules due after reminder activation, so pre-existing
+  overdue leads are not sent in a burst; they still appear in the Follow-up queue and daily summaries.
+- **Private and idempotent:** notifications are visible only to their user, and repeated polls never create
+  duplicates.
+
+### API overview
+
+CRM routes are under `/api/v1/crm/...`; notifications are under `/api/v1/notifications`.
 
 | Area | Endpoints |
 | --- | --- |
@@ -183,6 +209,7 @@ statuses, teams, auto-assign). Dashboard cards link to the lead list with filter
 | SMS | `/sms/templates`, `/sms/preview`, `/sms/send` (queues as `disabled`), `/sms/logs` |
 | Facebook | `/facebook/webhook`, `/facebook/inbox` (+ convert, transfer, delete, test) |
 | Dashboard and reports | `/dashboard`, `/dashboard/calendar`, `/reports`, `/reports/{slug}`, `/reports/{slug}/export?format=xlsx` or `pdf` |
+| Notifications | `/api/v1/notifications` (`?unread_only=&notification_type=`), `/notifications/unread-count`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
 
 Visibility is enforced in the backend for every list and detail call: Sales Executive and CRM User see
 their assigned leads, a Team Leader sees the team plus their own, a Customer Representative sees leads
@@ -212,6 +239,11 @@ and history already work.
 
 ## Authentication and permissions
 
+- Users sign in with the Job ID of their linked employee (case-insensitive) and password; email is not
+  accepted. Every user has a linked employee (the seed creates one when missing).
+- When `SUPABASE_DB_URL` is set, Job ID + password are checked read-only against the Monthly Tracker's
+  Supabase project; unreachable Supabase returns 503 with no fallback. Roles, permissions and all CRM data
+  stay in the CRM database.
 - Access tokens expire after `ACCESS_TOKEN_MINUTES`; refresh tokens rotate on
   every use and only their SHA-256 hash is stored.
 - Five failed sign-ins lock the account for `LOGIN_LOCK_MINUTES`.
@@ -243,8 +275,8 @@ and history already work.
 present in the workspace. The Phase 0 schema was reconstructed from the design
 document, then generated back to PostgreSQL reference SQL at
 `docs/sunset-erp-phase0-schema.generated.sql` so the intended production shape
-is reviewable. The runtime schema is owned by SQLAlchemy and the single Alembic
-migration.
+is reviewable. The runtime schema is owned by SQLAlchemy and the Alembic
+migrations.
 
 ## Brand
 
@@ -253,14 +285,16 @@ The Sunset Group logo (sun, towers, palm, birds and wave) is
 `frontend/src/components/brand/LogoMark.tsx`. The favicon is
 `frontend/src/app/icon.png`.
 
-## Phase 0 deliverables
+## Current deliverables
 
-Implemented: login/refresh/logout/forgot/reset, current user, branches,
-departments, designations, employees, users, roles and permission matrix,
-approval workflows and requests, modules, financial years, settings,
-SMS/print templates, encrypted integrations, notifications, audit logs,
-attachments, import-job history, and the dashboard.
+Implemented: Job ID authentication (with optional Supabase check), login/refresh/logout/forgot/reset,
+current user, branches, departments, designations, employees, users, roles and permission matrix,
+approval workflows and requests, modules, financial years, settings, SMS/print templates, encrypted
+integrations, notifications with follow-up reminders and daily summaries, audit logs, attachments,
+import-job history, and the dashboard. The CRM module includes leads, follow-ups, visits, customers,
+Excel and CSV-fair import, exports, SMS queue, Facebook inbox, 14 reports, workload/auto-assign tools
+and call-log sync.
 
-Deliberately out of scope: CRM/Project/Inventory/Requisition/Accounts/Billing/
-HRM business screens and APIs, attendance, monthly tracker, live SMS/Facebook
-delivery, and Excel import processing (history UI only).
+Deliberately out of scope: Project, Inventory, Requisition, Accounts, Billing and HRM screens/APIs,
+attendance, Monthly Tracker integration (except the approved Supabase sign-in check), live
+SMS/Facebook delivery, and property inventory.
