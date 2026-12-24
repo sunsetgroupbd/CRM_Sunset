@@ -27,6 +27,7 @@ import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
+import { notificationHref } from "@/lib/notifications";
 import type { CrmLead, NotificationItem, Page } from "@/lib/types";
 
 function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
@@ -47,6 +48,7 @@ function NotificationBell() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const { info } = useToast();
+  const router = useRouter();
   const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
 
   const loadUnread = useCallback(() => {
@@ -94,6 +96,11 @@ function NotificationBell() {
       } catch {
         // Keep the item visible even if marking failed.
       }
+    }
+    const href = notificationHref(item);
+    if (href) {
+      setOpen(false);
+      router.push(href);
     }
   }
 

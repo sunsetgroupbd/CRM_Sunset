@@ -20,6 +20,7 @@ from app.models import Attachment, AuditLog, ImportJob, Notification, User
 from app.schemas.auth import AuditLogOut
 from app.schemas.common import Page
 from app.schemas.core import AttachmentOut, ImportJobOut, MessageResponse, NotificationOut
+from app.services.crm_reminders import generate_crm_notifications
 
 router = APIRouter(tags=["Notifications, audit, files and imports"])
 
@@ -48,12 +49,16 @@ def list_notifications(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=200),
     unread_only: bool = False,
+    notification_type: str | None = Query(None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    generate_crm_notifications(db, user)
     stmt = select(Notification).where(Notification.user_id == user.id)
     if unread_only:
         stmt = stmt.where(Notification.is_read.is_(False))
+    if notification_type:
+        stmt = stmt.where(Notification.notification_type == notification_type)
     total = count_query(db, stmt)
     items = db.scalars(
         stmt.order_by(Notification.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
@@ -63,6 +68,7 @@ def list_notifications(
 
 @router.get("/notifications/unread-count")
 def unread_count(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    generate_crm_notifications(db, user)
     count = db.scalar(
         select(func.count(Notification.id)).where(
             Notification.user_id == user.id, Notification.is_read.is_(False)

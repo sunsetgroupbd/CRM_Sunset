@@ -33,6 +33,7 @@ from app.core.clock import company_tz, local_now, local_today
 from app.core.database import now_utc
 from app.core.errors import AppError, permission_denied
 from app.core.permissions import can_view_all, get_permissions
+from app.services.crm_reminders import clear_unread_followup_reminders
 from app.models import (
     CrmArea,
     CrmLead,
@@ -863,6 +864,7 @@ def _move_lead(
     lead.team_id = team_for_lead(db, lead)
     lead.updated_by = actor_id
     record_assignment(db, lead, previous, target_id, "rebalance", actor_id, note, role)
+    clear_unread_followup_reminders(db, lead.id)
 
 
 def _notify(db: Session, user_id: str, message: str) -> None:

@@ -1,6 +1,7 @@
 "use client";
 
-import { Bell, CheckCheck, Inbox, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Bell, CheckCheck, Inbox, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -12,10 +13,15 @@ import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDateTime, titleCase } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { notificationHref, notificationTypeLabel } from "@/lib/notifications";
 import type { NotificationItem, Page } from "@/lib/types";
 
-function toneFor(type: string): StatusTone {
+function toneFor(type: string, title = ""): StatusTone {
+  if (type === "followup") {
+    return title.toLowerCase().includes("overdue") ? "danger" : "accent";
+  }
+  if (type === "followup_summary") return "info";
   if (type === "success") return "success";
   if (type === "warning") return "warning";
   if (type === "error" || type === "danger") return "danger";
@@ -24,11 +30,12 @@ function toneFor(type: string): StatusTone {
 
 export default function NotificationsPage() {
   const { success } = useToast();
+  const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"all" | "unread">("all");
+  const [tab, setTab] = useState<"all" | "unread" | "followup">("all");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +48,7 @@ export default function NotificationsPage() {
         api.get<Page<NotificationItem>>("/notifications", {
           page_size: 50,
           unread_only: tab === "unread",
+          notification_type: tab === "followup" ? "followup" : undefined,
         }),
         api.get<{ unread: number }>("/notifications/unread-count"),
       ]);
@@ -74,6 +82,13 @@ export default function NotificationsPage() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function openNotification(item: NotificationItem) {
+    const href = notificationHref(item);
+    if (!href) return;
+    await markRead(item);
+    router.push(href);
   }
 
   async function markAll() {
@@ -119,9 +134,10 @@ export default function NotificationsPage() {
             items={[
               { key: "all", label: "All notifications", count: total },
               { key: "unread", label: "Unread", count: unread },
+              { key: "followup", label: "Follow-ups" },
             ]}
             value={tab}
-            onChange={(value) => setTab(value as "all" | "unread")}
+            onChange={(value) => setTab(value as "all" | "unread" | "followup")}
             ariaLabel="Notification lists"
           />
         </div>
@@ -149,7 +165,13 @@ export default function NotificationsPage() {
           </CardBody>
         ) : notifications.length === 0 ? (
           <EmptyState
-            title={tab === "unread" ? "No unread notifications" : "No notifications"}
+            title={
+              tab === "unread"
+                ? "No unread notifications"
+                : tab === "followup"
+                  ? "No follow-up notifications"
+                  : "No notifications"
+            }
             icon={tab === "unread" ? <CheckCheck className="h-7 w-7" aria-hidden="true" /> : <Inbox className="h-7 w-7" aria-hidden="true" />}
           />
         ) : (
@@ -177,8 +199,8 @@ export default function NotificationsPage() {
                       <p className={cn("text-sm", item.is_read ? "font-medium text-ink" : "font-semibold text-ink")}>
                         {item.title}
                       </p>
-                      <StatusBadge tone={toneFor(item.notification_type)} dot={false}>
-                        {titleCase(item.notification_type)}
+                      <StatusBadge tone={toneFor(item.notification_type, item.title)} dot={false}>
+                        {notificationTypeLabel(item.notification_type, item.title)}
                       </StatusBadge>
                       {!item.is_read && (
                         <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
@@ -190,17 +212,29 @@ export default function NotificationsPage() {
                     <p className="mt-1 text-xs text-muted">{formatDateTime(item.created_at)}</p>
                   </div>
                 </div>
-                {!item.is_read && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="self-start sm:ml-4"
-                    loading={busyId === item.id}
-                    onClick={() => void markRead(item)}
-                  >
-                    Mark read
-                  </Button>
-                )}
+                <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:ml-4">
+                  {notificationHref(item) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      rightIcon={<ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
+                      loading={busyId === item.id && !item.is_read}
+                      onClick={() => void openNotification(item)}
+                    >
+                      Open
+                    </Button>
+                  )}
+                  {!item.is_read && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={busyId === item.id}
+                      onClick={() => void markRead(item)}
+                    >
+                      Mark read
+                    </Button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

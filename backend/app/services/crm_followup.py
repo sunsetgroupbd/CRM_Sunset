@@ -23,6 +23,7 @@ from app.models import (
     User,
 )
 from app.schemas.crm import FollowUpPayload
+from app.services.crm_reminders import clear_unread_followup_reminders
 
 NEXT_DATE_GRACE = timedelta(minutes=5)
 
@@ -144,6 +145,7 @@ def apply_follow_up(
             )
         )
 
+    clear_unread_followup_reminders(db, lead.id)
     db.flush()
     if created_visit is not None:
         activity.visit_id = created_visit.id

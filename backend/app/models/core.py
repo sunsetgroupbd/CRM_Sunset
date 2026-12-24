@@ -255,6 +255,8 @@ class Notification(Base):
     notification_type: Mapped[str] = mapped_column(String(30), default="info", nullable=False)
     entity_type: Mapped[str | None] = mapped_column(String(100))
     entity_id: Mapped[str | None] = mapped_column(String(36))
+    # Unique key for generated reminders so repeated polls cannot create duplicates.
+    dedupe_key: Mapped[str | None] = mapped_column(String(160), unique=True)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, nullable=False)
 

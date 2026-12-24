@@ -29,6 +29,7 @@ from app.schemas.crm import (
     VisitUpdatePayload,
 )
 from app.services.crm_followup import NEXT_DATE_GRACE, apply_follow_up
+from app.services.crm_reminders import clear_unread_followup_reminders
 
 router = APIRouter()
 GROUP = "crm"
@@ -356,6 +357,7 @@ def create_visit(
     lead.next_activity_note = payload.note
     lead.next_assignee_id = employee
     lead.updated_by = user.id
+    clear_unread_followup_reminders(db, lead.id)
     record_audit(
         db, user.id, "create", "crm_visit", row.id,
         new_values={**payload.model_dump(mode="json"), "assigned_user_id": employee}, request=request,
@@ -411,6 +413,8 @@ def update_visit(
         lead.next_activity_at = _visit_datetime(row)
         if "assigned_user_id" in changes:
             lead.next_assignee_id = row.assigned_user_id
+        if any(field in changes for field in ("visit_date", "visit_time", "assigned_user_id")):
+            clear_unread_followup_reminders(db, lead.id)
     record_audit(db, user.id, "update", "crm_visit", row.id, new_values=payload.model_dump(exclude_unset=True, mode="json"), request=request)
     db.commit()
     db.refresh(row)
@@ -435,6 +439,7 @@ def cancel_visit(
         lead.next_activity_type = None
         lead.next_activity_note = None
         lead.next_assignee_id = None
+        clear_unread_followup_reminders(db, lead.id)
     record_audit(db, user.id, "cancel", "crm_visit", row.id, new_values={"reason": payload.reason}, request=request)
     db.commit()
     return {"message": "Visit cancelled.", "visit": _payload(db, row)}
@@ -512,6 +517,7 @@ def delete_visit(
     if _points_at(lead, row):
         lead.next_activity_at = None
         lead.next_activity_type = None
+        clear_unread_followup_reminders(db, lead.id)
     db.delete(row)
     record_audit(db, user.id, "delete", "crm_visit", visit_id, request=request)
     db.commit()

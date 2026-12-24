@@ -59,6 +59,13 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
 - **Follow-ups:** workspace, queue (due today, overdue, upcoming, completed, untouched), saving a
   follow-up adds history, updates last/next activity and moves the stage when the communication
   status is mapped.
+- **Follow-up reminders (in-app only):** a personal reminder 15 minutes before the next activity,
+  or overdue wording when first seen after it was due (one per schedule to the responsible user,
+  within lead scope). Unread reminders are cleared when the schedule, owner, lead status or
+  assignment changes. CRM `view_all` users and active team leaders also get one daily scoped
+  summary after 09:00 Asia/Dhaka (due today, overdue, unassigned, top overdue employees), opening
+  the Follow-up queue. Reminders start from rollout time, so pre-existing overdue leads are not
+  sent in a burst.
 - **Bulk actions:** assign, transfer, shuffle (dry-run preview), junk, delete, convert.
 - **Other:** duplicate-mobile warning, attachments, notes, requirements, stage change history,
   transfer history, trash/restore.
@@ -166,7 +173,7 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
 - Backend routes: `backend/app/api/v1/crm/` (leads, visits, customers, imports, SMS,
   Facebook, dashboard, call sync, config, exports, `reports/`).
 - Backend services: `backend/app/services/` (`crm_assignment`, `crm_bulk`, `crm_followup`,
-  `crm_funnel`, `employees`, `supabase_auth`, `supabase_users`, `sms_utils`).
+  `crm_reminders`, `crm_funnel`, `employees`, `supabase_auth`, `supabase_users`, `sms_utils`).
 - Frontend pages: `frontend/src/app/(app)/crm/` and `frontend/src/app/(app)/settings/`.
 - Tests: `backend/tests/test_crm*.py`, `test_auth.py`, `test_permissions.py`,
   `test_user_employee_link.py`, `test_supabase_login.py`, `test_seed.py`, `test_numbering.py`,

@@ -69,6 +69,7 @@ from app.schemas.crm import (
 from app.api.v1.crm.call_sync import is_connected
 from app.services.crm_bulk import build_shuffle_plan, plan_counts
 from app.services.crm_followup import apply_follow_up
+from app.services.crm_reminders import clear_unread_followup_reminders
 
 router = APIRouter()
 GROUP = "crm"
@@ -397,6 +398,7 @@ def update_lead(
     _validate_refs(db, payload, current=lead)
     old = decorate_lead(db, lead)
     mobile_changed = "mobile" in sent and payload.mobile != lead.mobile
+    assignment_changed = False
 
     for role, field in (("sr", "assigned_sr_id"), ("cr", "assigned_cr_id")):
         if field in sent and getattr(payload, field) != getattr(lead, field):
@@ -405,6 +407,9 @@ def update_lead(
                 "Changed on lead edit", role,
             )
             setattr(lead, field, getattr(payload, field))
+            assignment_changed = True
+    if assignment_changed:
+        clear_unread_followup_reminders(db, lead.id)
     if "stage_id" in sent and payload.stage_id and payload.stage_id != lead.stage_id:
         record_stage_change(db, lead, payload.stage_id, user.id, "manual", "Changed on lead edit")
     for field in _UPDATE_FIELDS:
@@ -443,6 +448,7 @@ def delete_lead(
     lead = get_lead(db, user, lead_id)
     lead.is_deleted = True
     lead.updated_by = user.id
+    clear_unread_followup_reminders(db, lead.id)
     db.flush()
     record_audit(
         db, user.id, "delete", "crm_lead", lead.id,
@@ -713,6 +719,7 @@ def _set_assignee(db: Session, lead: CrmLead, role: str, target_id: str, kind: s
     lead.team_id = team_for_lead(db, lead)
     lead.updated_by = actor_id
     record_assignment(db, lead, previous, target_id, kind, actor_id, note, role)
+    clear_unread_followup_reminders(db, lead.id)
     return True
 
 
@@ -843,6 +850,7 @@ def bulk_delete(
     for lead in leads:
         lead.is_deleted = True
         lead.updated_by = user.id
+        clear_unread_followup_reminders(db, lead.id)
     _bulk_audit(db, user, request, "bulk_delete", payload, updated=len(leads))
     db.commit()
     return {"updated": len(leads), "skipped": missing, "message": f"{len(leads)} lead(s) deleted."}
@@ -902,6 +910,7 @@ def _move_to_junk(db: Session, lead: CrmLead, user: User, reason: str) -> None:
     lead.next_activity_note = None
     lead.next_assignee_id = None
     lead.updated_by = user.id
+    clear_unread_followup_reminders(db, lead.id)
     db.add(
         CrmLeadStageHistory(
             lead_id=lead.id,
@@ -1006,6 +1015,7 @@ def mark_sold(
     lead.updated_by = user.id
     lead.next_activity_at = None
     lead.next_activity_type = None
+    clear_unread_followup_reminders(db, lead.id)
     sold_stage = db.scalar(select(CrmLeadStage).where(CrmLeadStage.name == "Sold"))
     if sold_stage:
         record_stage_change(db, lead, sold_stage.id, user.id, "manual", payload.note or "Marked as sold")
@@ -1066,6 +1076,7 @@ def _convert_lead(
     lead.next_activity_type = None
     lead.next_activity_note = None
     lead.next_assignee_id = None
+    clear_unread_followup_reminders(db, lead.id)
 
     # Open visits (Scheduled or Missed) cannot be completed once the lead is a customer.
     visit_statuses = db.scalars(select(CrmVisitStatus)).all()
