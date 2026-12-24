@@ -19,6 +19,7 @@ from app.core.security import hash_password
 from app.models import Branch, Employee, Role, User
 from app.schemas.common import Page
 from app.services.employees import find_employee_by_code, next_employee_code
+from app.services.sessions import end_all_sessions
 from app.schemas.core import MessageResponse, UserCreate, UserOption, UserOut, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -45,6 +46,22 @@ def _validate_refs(
             stmt = stmt.where(User.id != account_id)
         if db.scalar(stmt):
             raise AppError(409, "This employee already has a login account.", "employee_has_user")
+
+
+SUPER_ADMIN_SLUG = "super_admin"
+
+
+def _is_super_admin_role(db: Session, role_id: str | None) -> bool:
+    role = db.get(Role, role_id) if role_id else None
+    return role is not None and role.slug == SUPER_ADMIN_SLUG
+
+
+def _guard_super_admin(db: Session, actor: User, *role_ids: str | None) -> None:
+    """Only a Super Admin may grant, remove or manage the Super Admin role."""
+    if _is_super_admin_role(db, actor.role_id):
+        return
+    if any(_is_super_admin_role(db, role_id) for role_id in role_ids):
+        raise AppError(403, "Only a Super Admin can manage Super Admin accounts.", "super_admin_only")
 
 
 def _employee_for_new_user(db: Session, payload: UserCreate, actor_id: str) -> Employee:
@@ -112,6 +129,7 @@ def create_user(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission(GROUP, "edit")),
 ):
+    _guard_super_admin(db, user, payload.role_id)
     _validate_refs(db, payload.role_id, payload.branch_id, payload.employee_id)
     employee_id = payload.employee_id or _employee_for_new_user(db, payload, user.id).id
     account = User(
@@ -158,6 +176,9 @@ def update_user(
     current_user: User = Depends(require_permission(GROUP, "edit")),
 ):
     account = get_or_404(db, User, user_id, "User")
+    if account.id == current_user.id and payload.role_id != account.role_id:
+        raise AppError(403, "You cannot change your own role.", "cannot_change_own_role")
+    _guard_super_admin(db, current_user, account.role_id, payload.role_id)
     if not payload.employee_id:
         raise AppError(
             422,
@@ -168,6 +189,7 @@ def update_user(
     if account.id == current_user.id and payload.status != "active":
         raise AppError(422, "You cannot deactivate your own account.", "cannot_deactivate_self")
     old = model_to_dict(account)
+    was_active = account.status == "active"
     account.name = payload.name
     account.email = str(payload.email).strip().lower()
     account.role_id = payload.role_id
@@ -177,6 +199,9 @@ def update_user(
     account.updated_by = current_user.id
     if payload.password:
         account.password_hash = hash_password(payload.password)
+    if payload.password or (was_active and payload.status != "active"):
+        # A new password or deactivation ends every open session of that user.
+        end_all_sessions(db, account)
     record_audit(
         db,
         current_user.id,
@@ -208,9 +233,11 @@ def deactivate_user(
     if user_id == current_user.id:
         raise AppError(422, "You cannot deactivate your own account.", "cannot_deactivate_self")
     account = get_or_404(db, User, user_id, "User")
+    _guard_super_admin(db, current_user, account.role_id)
     old = model_to_dict(account)
     account.status = "inactive"
     account.updated_by = current_user.id
+    end_all_sessions(db, account)
     record_audit(db, current_user.id, "deactivate", "user", account.id, old_values=old, new_values={"status": "inactive"}, request=request)
     db.commit()
     return MessageResponse(message="User account deactivated.")

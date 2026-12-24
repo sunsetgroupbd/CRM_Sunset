@@ -95,7 +95,7 @@ export function FormModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-4">
       <div
-        className="absolute inset-0 bg-black/50"
+        className="fade-in absolute inset-0 bg-[#0b1220]/55 backdrop-blur-[2px]"
         aria-hidden="true"
         onClick={() => {
           if (!busy) onClose();
@@ -107,13 +107,13 @@ export function FormModal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          "relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-border bg-surface shadow-pop md:max-h-[88vh] md:rounded-xl",
+          "sheet-in relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-border bg-surface shadow-pop md:max-h-[88vh] md:rounded-2xl",
           sizes[size],
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-4 md:px-5">
           <div>
-            <h2 id={titleId} className="text-card font-semibold text-ink">
+            <h2 id={titleId} className="text-card font-semibold tracking-tight text-ink">
               {title}
             </h2>
             {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
@@ -122,7 +122,7 @@ export function FormModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+            className="-mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
             aria-label="Close dialog"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -130,7 +130,7 @@ export function FormModal({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-5 md:py-5">{children}</div>
         {footer && (
-          <div className="safe-bottom flex flex-col-reverse gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-end md:px-5">
+          <div className="safe-bottom flex flex-col-reverse gap-2 border-t md:rounded-b-2xl border-border bg-background px-4 py-3 sm:flex-row sm:justify-end md:px-5">
             {footer}
           </div>
         )}

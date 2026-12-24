@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7
     login_max_attempts: int = 5
     login_lock_minutes: int = 15
+    # Failed sign-ins allowed per client IP inside the window (0 turns the IP limit off).
+    login_ip_max_failures: int = 20
+    login_rate_window_minutes: int = 10
+    # Forgot-password requests allowed per client IP per 10 minutes.
+    forgot_password_per_ip: int = 5
+    # Largest request body the Facebook webhook will read.
+    webhook_max_bytes: int = 256 * 1024
 
     admin_email: str | None = None
     admin_password: str | None = None

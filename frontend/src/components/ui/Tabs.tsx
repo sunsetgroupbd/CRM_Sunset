@@ -22,7 +22,7 @@ export function Tabs({
   ariaLabel?: string;
 }) {
   return (
-    <div className={cn("flex gap-1 overflow-x-auto border-b border-border", className)} role="tablist" aria-label={ariaLabel}>
+    <div className={cn("flex gap-1 overflow-x-auto overscroll-x-contain border-b border-border", className)} role="tablist" aria-label={ariaLabel}>
       {items.map((item) => {
         const active = item.key === value;
         return (
@@ -33,7 +33,7 @@ export function Tabs({
             aria-selected={active}
             onClick={() => onChange(item.key)}
             className={cn(
-              "relative inline-flex min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent",
+              "group relative inline-flex min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent",
               active ? "text-accent" : "text-muted hover:text-ink",
             )}
           >
@@ -41,14 +41,20 @@ export function Tabs({
             {typeof item.count === "number" && (
               <span
                 className={cn(
-                  "rounded-full px-2 py-0.5 text-xs",
-                  active ? "bg-accent-soft text-accent" : "bg-neutralsoft text-muted",
+                  "min-w-6 rounded-full px-2 py-0.5 text-center text-xs tabular-nums transition-colors",
+                  active ? "bg-accent-soft text-accent" : "bg-neutralsoft text-muted group-hover:text-ink",
                 )}
               >
                 {item.count}
               </span>
             )}
-            {active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-accent" aria-hidden="true" />}
+            <span
+              className={cn(
+                "absolute inset-x-2 bottom-0 h-0.5 rounded-full transition-colors duration-150",
+                active ? "bg-accent" : "bg-transparent group-hover:bg-border",
+              )}
+              aria-hidden="true"
+            />
           </button>
         );
       })}

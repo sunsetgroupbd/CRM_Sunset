@@ -60,6 +60,29 @@ FAIR_TYPE = "crm_leads_fair_csv"
 SKIPPED_PREFIX = "Skipped: "
 EXAMPLE_MARKER = "this is an example row"
 MAX_ROWS = 20000
+MAX_IMPORT_BYTES = 10 * 1024 * 1024
+# Same limits as the lead form / database columns.
+FIELD_LIMITS = {
+    "name": ("Name", 150),
+    "organization": ("Organization", 150),
+    "designation": ("Designation", 120),
+    "address": ("Address", 1000),
+    "remarks": ("Remarks", 4000),
+}
+
+
+async def read_import_file(file) -> bytes:
+    """Read an uploaded import file, refusing anything over the size limit."""
+    data = bytearray()
+    while chunk := await file.read(1024 * 1024):
+        data.extend(chunk)
+        if len(data) > MAX_IMPORT_BYTES:
+            raise AppError(
+                413,
+                f"The file is too large. The maximum size is {MAX_IMPORT_BYTES // (1024 * 1024)} MB.",
+                "file_too_large",
+            )
+    return bytes(data)
 
 TEMPLATE_COLUMNS = [
     "Name",
@@ -197,24 +220,34 @@ def _read_rows(filename: str, content: bytes, *, csv_only: bool = False) -> list
             raise AppError(422, "The CSV file must be saved as UTF-8.", "invalid_file_encoding")
         reader = csv.reader(io.StringIO(text))
         headers: list[str] | None = None
-        for index, values in enumerate(reader, start=1):
-            if headers is None:
-                headers = [value.strip() for value in values]
-                continue
-            raw_rows.append((index, {headers[i]: v for i, v in enumerate(values) if i < len(headers)}))
+        try:
+            for index, values in enumerate(reader, start=1):
+                if headers is None:
+                    headers = [value.strip() for value in values]
+                    continue
+                raw_rows.append((index, {headers[i]: v for i, v in enumerate(values) if i < len(headers)}))
+                if len(raw_rows) > MAX_ROWS:
+                    break
+        except csv.Error:
+            raise AppError(422, "That CSV file could not be read. Check that it is a plain CSV file.", "invalid_file")
     elif lower.endswith((".xlsx", ".xlsm")) and not csv_only:
         try:
             workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+            sheet = workbook.active
+            iterator = sheet.iter_rows(values_only=True)
+            try:
+                headers = [_cell_text(value) for value in next(iterator)]
+            except StopIteration:
+                return []
+            for index, values in enumerate(iterator, start=2):
+                raw_rows.append((index, {headers[i]: v for i, v in enumerate(values) if i < len(headers)}))
+                if len(raw_rows) > MAX_ROWS:
+                    break
+        except AppError:
+            raise
         except Exception:
+            # Broken or hostile workbooks (bad XML, DOCTYPE, ...) are refused, never a 500.
             raise AppError(422, "That file could not be read as an Excel workbook.", "invalid_file")
-        sheet = workbook.active
-        iterator = sheet.iter_rows(values_only=True)
-        try:
-            headers = [_cell_text(value) for value in next(iterator)]
-        except StopIteration:
-            return []
-        for index, values in enumerate(iterator, start=2):
-            raw_rows.append((index, {headers[i]: v for i, v in enumerate(values) if i < len(headers)}))
     else:
         raise AppError(
             422,
@@ -410,6 +443,12 @@ def evaluate(
         name = row.get("name", "").strip()
         if len(name) < 2:
             problems.append("Name is required")
+        for key, (column, limit) in FIELD_LIMITS.items():
+            value = row.get(key, "") if key != "name" else name
+            if len(value) > limit:
+                problems.append(f"{column} is too long (at most {limit} characters)")
+            if "\x00" in value:
+                problems.append(f"{column} contains an invalid character")
         mobile = try_clean_mobile(row.get("mobile")) if row.get("mobile") else None
         if not mobile:
             problems.append("Mobile must be a valid 11-digit number starting with 01")
@@ -460,7 +499,8 @@ def evaluate(
         elif mobile in existing:
             duplicate = "existing"
             dup_existing += 1
-            detail = f"Duplicate mobile number {mobile}: already used by lead {existing[mobile]}"
+            # The other lead may be outside the importer's scope, so its code is not shown.
+            detail = f"Duplicate mobile number {mobile}: already used by an existing lead"
         if duplicate:
             if duplicate_mode == "error":
                 results.append(RowResult(number, "error", detail, duplicate=duplicate))
@@ -547,7 +587,7 @@ async def preview_leads(
     """Check the file without saving anything."""
     filename = os.path.basename(file.filename or "upload.xlsx")
     defaults = _excel_defaults(db, source_id, category_id, campaign_id, stage_id, assign_user_id, duplicate_mode)
-    rows = _read_rows(filename, await file.read())
+    rows = _read_rows(filename, await read_import_file(file))
     return {"filename": filename, **_summary(evaluate(db, rows, defaults, duplicate_mode))}
 
 
@@ -566,7 +606,7 @@ async def import_leads(
 ):
     filename = os.path.basename(file.filename or "upload.xlsx")
     defaults = _excel_defaults(db, source_id, category_id, campaign_id, stage_id, assign_user_id, duplicate_mode)
-    rows = _read_rows(filename, await file.read())
+    rows = _read_rows(filename, await read_import_file(file))
     return _run_import(db, user, request, filename, EXCEL_TYPE, rows, defaults, duplicate_mode)
 
 
@@ -672,7 +712,7 @@ async def preview_fair(
     filename = os.path.basename(file.filename or "")
     employee, executive, code = _fair_executive(db, filename)
     defaults = _fair_defaults(db, executive, filename, category_id, campaign_id, stage_id, duplicate_mode)
-    rows = _read_rows(filename, await file.read(), csv_only=True)
+    rows = _read_rows(filename, await read_import_file(file), csv_only=True)
     named = _fair_category(db, filename)
     category = named or (db.get(CrmLeadCategory, defaults.category_id) if defaults.category_id else None)
     summary = _summary(evaluate(db, rows, defaults, duplicate_mode))
@@ -704,7 +744,7 @@ async def import_fair(
     filename = os.path.basename(file.filename or "")
     _employee, executive, _code = _fair_executive(db, filename)
     defaults = _fair_defaults(db, executive, filename, category_id, campaign_id, stage_id, duplicate_mode)
-    rows = _read_rows(filename, await file.read(), csv_only=True)
+    rows = _read_rows(filename, await read_import_file(file), csv_only=True)
     return _run_import(db, user, request, filename, FAIR_TYPE, rows, defaults, duplicate_mode)
 
 

@@ -57,14 +57,14 @@ export function FilterDrawer({
 
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/50" aria-hidden="true" onClick={onClose} />
+      <div className="fade-in absolute inset-0 bg-[#0b1220]/55 backdrop-blur-[2px]" aria-hidden="true" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="filter-drawer-title"
         className={cn(
-          "absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-2xl border border-border bg-surface shadow-pop md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[400px] md:rounded-none",
+          "sheet-in absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-2xl border border-border bg-surface shadow-pop md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[400px] md:rounded-none md:[animation:none]",
         )}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-4">
@@ -87,7 +87,7 @@ export function FilterDrawer({
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">{children}</div>
-        <div className="safe-bottom flex gap-2 border-t border-border px-4 py-3">
+        <div className="safe-bottom flex gap-2 border-t border-border bg-background px-4 py-3">
           {onReset && (
             <Button variant="secondary" className="flex-1" onClick={onReset}>
               Reset

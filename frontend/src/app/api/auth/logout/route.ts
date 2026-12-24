@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { REFRESH_COOKIE, serverApiUrl } from "@/lib/server-auth";
+import { REFRESH_COOKIE, crossSiteRejection, serverApiUrl } from "@/lib/server-auth";
 
 export async function POST(request: Request) {
+  const blocked = crossSiteRejection(request);
+  if (blocked) return blocked;
   const cookieStore = await cookies();
   const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
   const authorization = request.headers.get("authorization");

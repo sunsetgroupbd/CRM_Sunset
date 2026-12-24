@@ -6,6 +6,9 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 from app.schemas.common import ORMModel
 from app.schemas.core import clean_bd_mobile
 
+# Largest amount a Numeric(14, 2) column holds.
+MONEY_MAX = 999_999_999_999.99
+
 
 class LookupPayload(BaseModel):
     name: str = Field(min_length=1, max_length=150)
@@ -21,8 +24,8 @@ class LookupPayload(BaseModel):
     end_date: date | None = None
     leader_user_id: str | None = None
     member_ids: list[str] | None = None
-    min_amount: float | None = Field(default=None, ge=0)
-    max_amount: float | None = Field(default=None, ge=0)
+    min_amount: float | None = Field(default=None, ge=0, le=MONEY_MAX, allow_inf_nan=False)
+    max_amount: float | None = Field(default=None, ge=0, le=MONEY_MAX, allow_inf_nan=False)
     form_id: str | None = None
 
 
@@ -132,8 +135,8 @@ class FollowUpPayload(BaseModel):
     property_project_id: str | None = None
     property_type: PropertyType | None = None
     property_description: str | None = Field(default=None, max_length=255)
-    listed_price: float | None = Field(default=None, ge=0)
-    offered_price: float | None = Field(default=None, ge=0)
+    listed_price: float | None = Field(default=None, ge=0, le=MONEY_MAX, allow_inf_nan=False)
+    offered_price: float | None = Field(default=None, ge=0, le=MONEY_MAX, allow_inf_nan=False)
     pricing_notes: str | None = Field(default=None, max_length=500)
     next_activity_type: Literal["follow_up", "call", "task", "visit", "stop"] = "follow_up"
     next_activity_at: datetime | None = None
@@ -141,7 +144,7 @@ class FollowUpPayload(BaseModel):
     next_note: str | None = Field(default=None, max_length=500)
     visit_place_id: str | None = None
     call_type: Literal["outgoing", "incoming", "missed"] | None = None
-    duration_seconds: int | None = Field(default=None, ge=0)
+    duration_seconds: int | None = Field(default=None, ge=0, le=86_400)
 
     @model_validator(mode="after")
     def next_date_required(self):
@@ -242,7 +245,7 @@ class ConvertPayload(BaseModel):
 
 class SoldPayload(BaseModel):
     sold_date: date | None = None
-    sold_amount: float = Field(gt=0)
+    sold_amount: float = Field(gt=0, le=MONEY_MAX, allow_inf_nan=False)
     note: str | None = Field(default=None, max_length=500)
 
 

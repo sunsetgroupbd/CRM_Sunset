@@ -137,6 +137,7 @@ function LeadsWorkspace() {
   const [bulk, setBulk] = useState<BulkKind>(null);
   const [exporting, setExporting] = useState(false);
   const [scope, setScope] = useState<CrmScope | null>(null);
+  const canReassign = Boolean(scope?.can_reassign);
 
   // Debounce the search box so the list is not reloaded on every key press.
   useEffect(() => {
@@ -552,15 +553,19 @@ function LeadsWorkspace() {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" leftIcon={<UserRoundCheck className="h-4 w-4" aria-hidden="true" />} onClick={() => setBulk("assign")}>
-                Assign
-              </Button>
-              <Button size="sm" variant="secondary" leftIcon={<Users className="h-4 w-4" aria-hidden="true" />} onClick={() => setBulk("transfer")}>
-                Transfer
-              </Button>
-              <Button size="sm" variant="secondary" leftIcon={<Shuffle className="h-4 w-4" aria-hidden="true" />} onClick={() => setBulk("shuffle")}>
-                Shuffle
-              </Button>
+              {canReassign && (
+                <>
+                  <Button size="sm" variant="secondary" leftIcon={<UserRoundCheck className="h-4 w-4" aria-hidden="true" />} onClick={() => setBulk("assign")}>
+                    Assign
+                  </Button>
+                  <Button size="sm" variant="secondary" leftIcon={<Users className="h-4 w-4" aria-hidden="true" />} onClick={() => setBulk("transfer")}>
+                    Transfer
+                  </Button>
+                  <Button size="sm" variant="secondary" leftIcon={<Shuffle className="h-4 w-4" aria-hidden="true" />} onClick={() => setBulk("shuffle")}>
+                    Shuffle
+                  </Button>
+                </>
+              )}
               {!allFiltered && (
                 <>
                   <Button size="sm" variant="secondary" leftIcon={<MessageCircle className="h-4 w-4" aria-hidden="true" />} onClick={() => setBulk("sms")}>

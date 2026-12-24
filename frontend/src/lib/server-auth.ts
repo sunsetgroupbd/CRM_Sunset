@@ -45,6 +45,36 @@ export async function readJson(response: Request | Response) {
   }
 }
 
+/**
+ * Cross-site check for the cookie-based auth routes. Browsers send Sec-Fetch-Site and Origin
+ * on POST; anything not from this site is refused. Requests with neither header come from
+ * non-browser clients, which cannot ride on a visitor's cookie, so they are let through.
+ */
+export function crossSiteRejection(request: Request): NextResponse | null {
+  const site = request.headers.get("sec-fetch-site");
+  if (site) {
+    return site === "same-origin" ? null : forbidden();
+  }
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  try {
+    return new URL(origin).host.toLowerCase() === host ? null : forbidden();
+  } catch {
+    return forbidden();
+  }
+}
+
+function forbidden() {
+  return NextResponse.json(
+    { detail: "This request was blocked.", code: "cross_site_request" },
+    { status: 403 },
+  );
+}
+
 export function unauthorized(detail = "Please sign in to continue.") {
   return NextResponse.json({ detail, code: "not_authenticated" }, { status: 401 });
 }

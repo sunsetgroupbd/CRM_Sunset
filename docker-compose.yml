@@ -38,13 +38,14 @@ services:
       ENVIRONMENT: production
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3003}
       UPLOAD_DIR: /app/uploads
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
     volumes:
       - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "${BIND_HOST:-0.0.0.0}:${BACKEND_HOST_PORT:-8003}:8000"
+      - "${BIND_HOST:-127.0.0.1}:${BACKEND_HOST_PORT:-8003}:8000"
     healthcheck:
       test:
         [
@@ -72,7 +73,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${BIND_HOST:-0.0.0.0}:${FRONTEND_HOST_PORT:-3003}:3000"
+      - "${BIND_HOST:-127.0.0.1}:${FRONTEND_HOST_PORT:-3003}:3000"
 
 volumes:
   db_data:

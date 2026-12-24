@@ -3,11 +3,14 @@ import { NextResponse } from "next/server";
 import {
   REFRESH_COOKIE,
   cookieOptions,
+  crossSiteRejection,
   readJson,
   serverApiUrl,
 } from "@/lib/server-auth";
 
 export async function POST(request: Request) {
+  const blocked = crossSiteRejection(request);
+  if (blocked) return blocked;
   const body = await readJson(request);
   let upstream: Response;
   try {

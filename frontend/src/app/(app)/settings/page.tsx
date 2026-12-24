@@ -84,7 +84,7 @@ export default function SettingsHomePage() {
             <div className="mb-2.5 flex items-center justify-between gap-3">
               <h2
                 id={`settings-${group.title}`}
-                className="text-card font-semibold text-ink"
+                className="text-xs font-semibold uppercase tracking-wide text-muted"
               >
                 {group.title}
               </h2>
@@ -96,10 +96,10 @@ export default function SettingsHomePage() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="group rounded-xl border border-border bg-surface p-4 shadow-card transition-colors hover:border-accent/40 hover:bg-background/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="card-interactive group rounded-xl border border-border bg-surface p-4 shadow-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     <div className="flex items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-white">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">

@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError, StatementError
 
 from app.api.v1 import api_router
 from app.core.config import settings
@@ -131,6 +131,55 @@ async def integrity_error_handler(_request: Request, _exc: IntegrityError):
         status_code=409,
         content={"detail": "This record already exists or is still in use.", "code": "conflict"},
     )
+
+
+def _bad_value_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "A value is out of range. Please check the dates and numbers.", "code": "value_out_of_range"},
+    )
+
+
+@app.exception_handler(OverflowError)
+async def overflow_error_handler(_request: Request, _exc: OverflowError):
+    # Dates like year 1 / 9999 or huge page numbers.
+    return _bad_value_response()
+
+
+@app.exception_handler(DataError)
+async def data_error_handler(_request: Request, _exc: DataError):
+    # PostgreSQL refuses a value that does not fit the column.
+    return _bad_value_response()
+
+
+@app.exception_handler(StatementError)
+async def statement_error_handler(request: Request, exc: StatementError):
+    if isinstance(exc.orig, (OverflowError, ValueError)):
+        return _bad_value_response()
+    raise exc
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.url.path.startswith(settings.api_v1_prefix) and not is_api_docs_path(request.url.path):
+        # API answers are data, never pages to render or cache in shared caches.
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        response.headers.setdefault("Cache-Control", "no-store")
+    if settings.is_production:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 
 @app.get("/health", tags=["System"])

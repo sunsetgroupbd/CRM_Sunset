@@ -11,6 +11,22 @@ import { Input, PasswordInput } from "@/components/ui/Input";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ApiError } from "@/lib/api";
 
+/** Only same-site paths are allowed after sign-in; `/\evil.com` or `//evil.com` fall back to the dashboard. */
+function safeRedirectPath(nextPath?: string): string {
+  const fallback = "/dashboard";
+  if (!nextPath || !nextPath.startsWith("/") || nextPath.startsWith("//") || nextPath.includes("\\")) {
+    return fallback;
+  }
+  if (typeof window === "undefined") return fallback;
+  try {
+    const target = new URL(nextPath, window.location.origin);
+    if (target.origin !== window.location.origin) return fallback;
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
 export function LoginForm({ nextPath }: { nextPath?: string }) {
   const { login } = useAuth();
   const router = useRouter();
@@ -20,10 +36,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const safeNext =
-    nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-      ? nextPath
-      : "/dashboard";
+  const safeNext = safeRedirectPath(nextPath);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

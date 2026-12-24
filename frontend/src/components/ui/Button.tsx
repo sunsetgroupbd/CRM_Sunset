@@ -17,10 +17,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  primary: "bg-primary text-white hover:bg-primary-hover border border-primary hover:border-primary-hover",
-  secondary: "bg-surface text-ink border border-border hover:bg-background",
-  danger: "bg-danger text-white border border-danger hover:opacity-90",
-  ghost: "bg-transparent text-primary border border-transparent hover:bg-neutralsoft",
+  primary:
+    "bg-primary text-white border border-primary shadow-sm hover:bg-primary-hover hover:border-primary-hover hover:shadow active:bg-primary-hover",
+  secondary:
+    "bg-surface text-ink border border-border shadow-sm hover:bg-background hover:border-muted/40 active:bg-neutralsoft",
+  danger: "bg-danger text-white border border-danger shadow-sm hover:bg-danger/90 active:bg-danger",
+  ghost: "bg-transparent text-primary border border-transparent hover:bg-neutralsoft active:bg-border/60",
 };
 
 const sizes: Record<Size, string> = {
@@ -38,7 +40,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex select-none items-center justify-center gap-2 rounded-lg font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.98] disabled:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
         variants[variant],
         sizes[size],
         className,
@@ -68,7 +70,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex h-11 w-11 items-center justify-center rounded-lg border border-transparent text-muted transition-colors hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-11 w-11 items-center justify-center rounded-lg border border-transparent text-muted transition-colors hover:bg-neutralsoft active:bg-border/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50",
         variant === "danger" && "hover:bg-danger-soft hover:text-danger",
         className,
       )}

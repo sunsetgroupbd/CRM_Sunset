@@ -19,10 +19,32 @@
   --color-info: #2563eb;
   --color-info-soft: #eff6ff;
   --color-neutral-soft: #f2f4f7;
-  --shadow-card: 0 1px 2px rgba(23, 32, 42, 0.06);
-  --shadow-pop: 0 12px 32px rgba(23, 32, 42, 0.16);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.04);
+  --shadow-card-hover: 0 4px 12px -2px rgba(16, 24, 40, 0.08), 0 2px 4px -2px rgba(16, 24, 40, 0.05);
+  --shadow-pop: 0 12px 32px -4px rgba(16, 24, 40, 0.16), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
   --scrollbar-thumb: #c4c9d1;
   --scrollbar-thumb-hover: #98a2b3;
+
+  /* Same colours as RGB channels so Tailwind opacity modifiers (bg-accent/20) work. */
+  --rgb-primary: 18 53 91;
+  --rgb-primary-hover: 14 42 71;
+  --rgb-sidebar: 18 53 91;
+  --rgb-accent: 249 115 22;
+  --rgb-accent-soft: 255 242 232;
+  --rgb-background: 246 247 249;
+  --rgb-surface: 255 255 255;
+  --rgb-text: 23 32 42;
+  --rgb-muted: 102 112 133;
+  --rgb-border: 228 231 236;
+  --rgb-success: 21 128 61;
+  --rgb-success-soft: 236 253 243;
+  --rgb-warning: 217 119 6;
+  --rgb-warning-soft: 255 250 235;
+  --rgb-danger: 220 38 38;
+  --rgb-danger-soft: 254 242 242;
+  --rgb-info: 37 99 235;
+  --rgb-info-soft: 239 246 255;
+  --rgb-neutral-soft: 242 244 247;
 }
 
 .dark {
@@ -47,10 +69,31 @@
   --color-info: #60a5fa;
   --color-info-soft: #16243d;
   --color-neutral-soft: #1b283b;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover: 0 6px 16px -4px rgba(0, 0, 0, 0.5);
   --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.55);
   --scrollbar-thumb: #3b4c63;
   --scrollbar-thumb-hover: #566b87;
+
+  --rgb-primary: 43 98 152;
+  --rgb-primary-hover: 55 115 173;
+  --rgb-sidebar: 18 53 91;
+  --rgb-accent: 251 146 60;
+  --rgb-accent-soft: 58 36 22;
+  --rgb-background: 11 18 32;
+  --rgb-surface: 19 29 46;
+  --rgb-text: 231 238 248;
+  --rgb-muted: 152 167 187;
+  --rgb-border: 39 54 75;
+  --rgb-success: 74 222 128;
+  --rgb-success-soft: 17 42 31;
+  --rgb-warning: 251 191 36;
+  --rgb-warning-soft: 50 38 15;
+  --rgb-danger: 248 113 113;
+  --rgb-danger-soft: 51 26 29;
+  --rgb-info: 96 165 250;
+  --rgb-info-soft: 22 36 61;
+  --rgb-neutral-soft: 27 40 59;
 }
 
 @tailwind base;
@@ -141,7 +184,58 @@
   }
 
   .skeleton {
-    @apply animate-pulse rounded-md bg-neutralsoft;
+    @apply relative overflow-hidden rounded-md bg-neutralsoft;
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--rgb-surface) / 0.55), transparent);
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .dark .skeleton::after {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.05), transparent);
+  }
+
+  /* Small entrance for dropdowns and popovers. */
+  .pop-in {
+    animation: pop-in 140ms ease-out;
+    transform-origin: top right;
+  }
+
+  .fade-in {
+    animation: fade-in 160ms ease-out;
+  }
+
+  .sheet-in {
+    animation: sheet-in 200ms ease-out;
+  }
+
+  @media (min-width: 768px) {
+    .sheet-in {
+      animation: pop-in 160ms ease-out;
+      transform-origin: center;
+    }
+  }
+
+  .drawer-in {
+    animation: drawer-in 200ms ease-out;
+  }
+
+  /* Lift for clickable cards: border, shadow and a 1px rise. */
+  .card-interactive {
+    @apply transition-[border-color,box-shadow,transform,background-color] duration-150;
+  }
+
+  .card-interactive:hover {
+    @apply -translate-y-px border-accent/50 shadow-card-hover;
+  }
+
+  .card-interactive:active {
+    @apply translate-y-0;
   }
 
 
@@ -162,7 +256,62 @@
   }
 }
 
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0.6;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+
+  .card-interactive:hover {
+    transform: none;
+  }
+
   *,
   *::before,
   *::after {

@@ -13,6 +13,7 @@ from app.models import Attachment
 
 AVATAR_ENTITY = "user_avatar"
 MAX_AVATAR_BYTES = 5 * 1024 * 1024
+AVATAR_MIME_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
 
 
 def get_avatar_attachment(db: Session, user_id: str) -> Attachment | None:

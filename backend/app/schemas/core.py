@@ -11,6 +11,13 @@ class MessageResponse(BaseModel):
     message: str
 
 
+def password_within_bcrypt_limit(value: str) -> str:
+    """bcrypt only uses 72 bytes; refuse longer (often multi-byte) passwords instead of failing later."""
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Password is too long. Use at most 72 bytes (fewer for non-English letters).")
+    return value
+
+
 def clean_bd_mobile(value: str | None) -> str | None:
     if value is None or value == "":
         return None
@@ -222,6 +229,11 @@ class UserCreate(BaseModel):
         value = (value or "").strip()
         return value or None
 
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, value: str) -> str:
+        return password_within_bcrypt_limit(value)
+
 
 class UserUpdate(BaseModel):
     name: str = Field(min_length=2, max_length=150)
@@ -231,6 +243,11 @@ class UserUpdate(BaseModel):
     branch_id: str | None = None
     employee_id: str | None = None
     status: str = Field(default="active", pattern="^(active|inactive)$")
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, value: str | None) -> str | None:
+        return password_within_bcrypt_limit(value) if value else value
 
 
 class UserOut(ORMModel):

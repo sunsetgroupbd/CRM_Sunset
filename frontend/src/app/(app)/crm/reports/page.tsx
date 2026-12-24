@@ -88,9 +88,12 @@ function ReportsIndex() {
       {loading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-28 rounded-xl border border-border bg-surface p-4">
-              <div className="skeleton mb-3 h-4 w-32" />
-              <div className="skeleton h-3 w-full" />
+            <div key={index} className="flex h-28 gap-3 rounded-xl border border-border bg-surface p-4 shadow-card">
+              <div className="skeleton h-10 w-10 shrink-0 rounded-lg" />
+              <div className="flex-1">
+                <div className="skeleton mb-3 h-4 w-32" />
+                <div className="skeleton h-3 w-full" />
+              </div>
             </div>
           ))}
         </div>
@@ -106,9 +109,9 @@ function ReportsIndex() {
               <li key={item.slug}>
                 <Link
                   href={`/crm/reports/${item.slug}`}
-                  className="flex h-full min-h-28 gap-3 rounded-xl border border-border bg-surface p-4 shadow-card transition-colors hover:border-accent/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="card-interactive group flex h-full min-h-28 gap-3 rounded-xl border border-border bg-surface p-4 shadow-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-white">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0">

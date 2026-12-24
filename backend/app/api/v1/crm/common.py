@@ -90,6 +90,20 @@ def scoped_lead_ids(db: Session, user: User, *, include_deleted: bool = False):
     return stmt
 
 
+def can_reassign_leads(db: Session, user: User) -> bool:
+    """Only managers move leads between people: CRM view-all users and active team leaders."""
+    return can_view_all(db, user, GROUP) or bool(lead_team_ids(db, user))
+
+
+def require_reassign(db: Session, user: User) -> None:
+    if not can_reassign_leads(db, user):
+        raise AppError(
+            403,
+            "Only a team leader or an admin can assign or transfer leads.",
+            "reassign_not_allowed",
+        )
+
+
 def scope_info(db: Session, user: User) -> dict:
     """Describe the user's visibility for UI labels and report headers."""
     if can_view_all(db, user, GROUP):
@@ -605,6 +619,8 @@ def resolve_target_leads(
     """
     if filters is not None and not lead_ids:
         stmt = apply_lead_filters(lead_scope(select(CrmLead), db, user), filters, db)
+        # Bulk actions never touch deleted leads, even with a "deleted" status filter.
+        stmt = stmt.where(CrmLead.is_deleted.is_(False))
         rows = list(db.scalars(stmt.order_by(CrmLead.id).limit(limit + 1)).all())
         if len(rows) > limit:
             raise AppError(

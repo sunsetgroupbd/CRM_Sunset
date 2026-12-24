@@ -36,6 +36,9 @@ from app.seed import seed
 
 @pytest.fixture(autouse=True)
 def reset_database():
+    from app.core import rate_limit
+
+    rate_limit.reset_all()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     seed()

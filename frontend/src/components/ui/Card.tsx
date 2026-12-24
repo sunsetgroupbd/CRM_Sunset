@@ -25,9 +25,9 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5", className)}>
-      <div>
-        <h2 className="text-card font-semibold text-ink">{title}</h2>
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5", className)}>
+      <div className="min-w-0">
+        <h2 className="text-card font-semibold tracking-tight text-ink">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
       </div>
       {action}

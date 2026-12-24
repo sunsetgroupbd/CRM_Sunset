@@ -124,7 +124,19 @@ def test_bulk_assign_and_transfer_exact_counts_and_history(client, db):
     again = _assign(client, headers, ids[:3], a.id)
     assert (again["updated"], again["skipped"]) == (0, 3)  # already with A
 
-    # A sees only 3 leads; the other 2 ids are outside A's scope and are skipped.
+    # A plain Sales Executive may not move leads to someone else.
+    refused = client.post(
+        f"{API}/leads/bulk/transfer", headers=a_headers,
+        json={"lead_ids": ids, "to_user_id": b.id, "note": "Moving on"},
+    )
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "reassign_not_allowed"
+
+    # As a team leader, A may. A sees only 3 leads; the other 2 ids are outside A's scope and are skipped.
+    from app.models import CrmTeam
+
+    db.add(CrmTeam(name="Bulk Team", leader_user_id=a.id))
+    db.commit()
     moved = client.post(
         f"{API}/leads/bulk/transfer", headers=a_headers,
         json={"lead_ids": ids, "to_user_id": b.id, "note": "Moving on"},

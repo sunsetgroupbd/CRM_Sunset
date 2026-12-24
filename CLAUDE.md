@@ -53,6 +53,10 @@ it deletes the database volume.
   - own = assigned SE or CR, or created by the user and unassigned;
   - an active team leader also sees the team's leads;
   - `view_all` sees everything.
+  - Reassigning (assign / transfer / shuffle, changing SR or CR) is only for active team leaders and `view_all`
+    users (`require_reassign` in `crm/common.py`). Deleted leads stay visible to their assignee.
+- **Sessions:** `end_all_sessions` (`app/services/sessions.py`) revokes refresh tokens and bumps
+  `users.token_version` (JWT claim `tv`). Call it whenever a password changes or a user is deactivated.
 - **Permission matrix:** View All / View / Edit / Delete per permission group. The CRM groups are `crm`, `crm_config`,
   `crm_reports`, `crm_sold`, `crm_import`, `crm_facebook`.
 - **Roles:** exactly 7, from the owner's document: Super Admin, Admin, CRM Admin, CRM User, Sales Executive,

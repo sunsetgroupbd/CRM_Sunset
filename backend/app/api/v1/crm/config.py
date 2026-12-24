@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user, require_permission
 from app.api.utils import count_query, get_or_404, page_dict
-from app.api.v1.crm.common import lookup_options, scope_info, try_clean_mobile
+from app.api.v1.crm.common import can_reassign_leads, lookup_options, scope_info, try_clean_mobile
 from app.core.audit import model_to_dict, record_audit
 from app.core.database import get_db
 from app.core.errors import AppError, not_found
@@ -529,7 +529,12 @@ def assignable_users(
     db: Session = Depends(get_db),
     _user: User = Depends(require_permission("crm", "view")),
 ):
-    """Active users who can actually work CRM leads (CRM view permission)."""
+    """Active users who can actually work CRM leads (CRM view permission).
+
+    Contact details (email, Job ID, mobile) go only to managers; others see them for
+    themselves only, so the list is not a staff directory of sign-in IDs.
+    """
+    manager = can_reassign_leads(db, _user)
     users = db.scalars(
         select(User).options(selectinload(User.employee)).where(User.status == "active").order_by(User.name)
     ).all()
@@ -546,18 +551,19 @@ def assignable_users(
         if not crm_capable[row.role_id]:
             continue
         role = roles.get(row.role_id)
+        show_contact = manager or row.id == _user.id
         result.append(
             {
                 "id": row.id,
                 "name": row.name,
-                "email": row.email,
+                "email": row.email if show_contact else None,
                 "role_id": row.role_id,
                 "role_name": role.name if role else None,
                 "role_slug": role.slug if role else None,
                 "team_id": team_by_user.get(row.id),
                 "team_name": teams.get(team_by_user.get(row.id, "")),
-                "job_id": row.employee.employee_code if row.employee else None,
-                "phone": try_clean_mobile(row.employee.phone) if row.employee else None,
+                "job_id": row.employee.employee_code if (row.employee and show_contact) else None,
+                "phone": try_clean_mobile(row.employee.phone) if (row.employee and show_contact) else None,
             }
         )
     return result
@@ -570,7 +576,12 @@ def my_scope(
 ):
     """What this user can see in the CRM: all, their team, or only their own leads."""
     info = scope_info(db, user)
-    return {"scope": info["scope"], "label": info["label"], "team_ids": info["team_ids"]}
+    return {
+        "scope": info["scope"],
+        "label": info["label"],
+        "team_ids": info["team_ids"],
+        "can_reassign": can_reassign_leads(db, user),
+    }
 
 
 @router.get("/lookups")

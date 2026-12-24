@@ -101,7 +101,7 @@ export function DataTable<T>({
                   onChange={(event) => onSearch(event.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="min-h-11 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+                  className="min-h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-ink transition-colors placeholder:text-muted/70 hover:border-muted/40 focus:border-accent focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
             )}
@@ -113,7 +113,7 @@ export function DataTable<T>({
               <select
                 value={pageSize}
                 onChange={(event) => onPageSizeChange(Number(event.target.value))}
-                className="min-h-11 rounded-lg border border-border bg-surface px-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+                className="min-h-11 rounded-lg border border-border bg-surface px-2 text-sm text-ink transition-colors hover:border-muted/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 aria-label="Rows per page"
               >
                 {pageSizes.map((size) => (
@@ -128,9 +128,9 @@ export function DataTable<T>({
       )}
 
       {error ? (
-        <div className="flex flex-col items-start gap-3 p-5" role="alert">
+        <div className="m-3 flex flex-col items-start gap-2 rounded-lg border border-danger/25 bg-danger-soft p-4 md:m-4" role="alert">
           <p className="text-sm font-semibold text-danger">We could not load this list.</p>
-          <p className="text-sm text-muted">{error}</p>
+          <p className="text-sm text-ink/80">{error}</p>
           {onRetry && (
             <Button variant="secondary" size="sm" onClick={onRetry}>
               Try again
@@ -138,13 +138,18 @@ export function DataTable<T>({
           )}
         </div>
       ) : loading ? (
-        <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading records">
+        <div className="divide-y divide-border" aria-busy="true" aria-label="Loading records">
+          <div className="flex items-center gap-4 bg-background px-3 py-3.5 md:px-4">
+            <div className="skeleton h-3 w-20" />
+            <div className="skeleton h-3 w-28" />
+            <div className="skeleton h-3 w-16" />
+          </div>
           {Array.from({ length: 5 }).map((_, index) => (
-            <div key={index} className="flex items-center gap-4">
+            <div key={index} className="flex items-center gap-4 px-3 py-4 md:px-4">
               <div className="skeleton h-4 w-1/4" />
               <div className="skeleton h-4 w-1/3" />
               <div className="skeleton h-4 w-1/5" />
-              <div className="skeleton h-4 w-16" />
+              <div className="skeleton ml-auto h-4 w-16" />
             </div>
           ))}
         </div>
@@ -155,7 +160,7 @@ export function DataTable<T>({
           <table className={cn("w-full", minWidthClass)}>
             <caption className="sr-only">Records list</caption>
             <thead>
-              <tr className="border-b border-border bg-background/60">
+              <tr className="border-b border-border bg-background">
                 {columns.map((column) => {
                   const sorted = sortBy === column.key;
                   return (
@@ -164,7 +169,7 @@ export function DataTable<T>({
                       scope="col"
                       aria-sort={sorted ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
                       className={cn(
-                        "whitespace-nowrap px-3 py-3 text-left text-table font-semibold text-muted md:px-4",
+                        "whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted md:px-4",
                         column.headerClassName,
                       )}
                     >
@@ -172,7 +177,10 @@ export function DataTable<T>({
                         <button
                           type="button"
                           onClick={() => onSort(column.key)}
-                          className="inline-flex min-h-8 items-center gap-1 rounded text-left font-semibold text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          className={cn(
+                            "inline-flex min-h-8 items-center gap-1 rounded text-left font-semibold uppercase tracking-wide transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                            sorted ? "text-ink" : "text-muted",
+                          )}
                         >
                           {column.header}
                           {sorted ? (
@@ -195,7 +203,7 @@ export function DataTable<T>({
             </thead>
             <tbody>
               {data.map((row) => (
-                <tr key={rowKey(row)} className="border-b border-border last:border-0 hover:bg-background/60">
+                <tr key={rowKey(row)} className="border-b border-border transition-colors last:border-0 hover:bg-background">
                   {columns.map((column) => (
                     <td
                       key={column.key}
@@ -211,7 +219,7 @@ export function DataTable<T>({
             </tbody>
             {totalsRow && (
               <tfoot>
-                <tr className="border-t-2 border-border bg-background/80">
+                <tr className="border-t-2 border-border bg-background">
                   {columns.map((column) => (
                     <td key={column.key} className="px-3 py-3 text-table font-semibold text-ink md:px-4">
                       {totalsRow[column.key] ?? ""}
@@ -227,12 +235,13 @@ export function DataTable<T>({
       {!error && !loading && data.length > 0 && (
         <div className="flex flex-col gap-3 border-t border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between md:px-4">
           <p className="text-sm text-muted">
-            Showing {start}–{end} of {total} {total === 1 ? "entry" : "entries"}
+            Showing <span className="font-semibold tabular-nums text-ink">{start}–{end}</span> of{" "}
+            <span className="font-semibold tabular-nums text-ink">{total}</span> {total === 1 ? "entry" : "entries"}
           </p>
           <div className="flex items-center gap-1">
             <button
               type="button"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted hover:bg-background disabled:opacity-40"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-background hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40"
               onClick={() => onPageChange?.(page - 1)}
               disabled={page <= 1}
               aria-label="Previous page"
@@ -247,9 +256,9 @@ export function DataTable<T>({
                   onClick={() => onPageChange?.(number)}
                   aria-current={number === page ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-11 min-w-11 items-center justify-center rounded-lg border text-sm font-semibold",
+                    "inline-flex h-11 min-w-11 items-center justify-center rounded-lg border text-sm font-semibold tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                     number === page
-                      ? "border-primary bg-primary text-white"
+                      ? "border-primary bg-primary text-white shadow-sm"
                       : "border-border text-ink hover:bg-background",
                   )}
                 >
@@ -262,7 +271,7 @@ export function DataTable<T>({
             </span>
             <button
               type="button"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted hover:bg-background disabled:opacity-40"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-background hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40"
               onClick={() => onPageChange?.(page + 1)}
               disabled={page >= totalPages}
               aria-label="Next page"

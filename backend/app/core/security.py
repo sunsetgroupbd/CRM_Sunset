@@ -34,15 +34,26 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
+# Used when no account matches, so unknown and known Job IDs take the same time.
+_DUMMY_HASH = bcrypt.hashpw(b"timing-equaliser", bcrypt.gensalt(rounds=12)).decode("utf-8")
+
+
+def burn_password_check(password: str) -> None:
+    verify_password(password, _DUMMY_HASH)
+
+
 # --------------------------------------------------------------------------- #
 # JWT access tokens
 # --------------------------------------------------------------------------- #
-def create_access_token(user_id: str, extra: dict[str, Any] | None = None) -> tuple[str, int]:
+def create_access_token(
+    user_id: str, extra: dict[str, Any] | None = None, token_version: int = 0
+) -> tuple[str, int]:
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "sub": user_id,
         "type": ACCESS_TOKEN_TYPE,
         "iat": int(now.timestamp()),
+        "tv": int(token_version or 0),
     }
     # ACCESS_TOKEN_MINUTES=0 (or less) issues a token with no expiry.
     expires_in = settings.access_token_minutes * 60 if settings.access_token_minutes > 0 else 0

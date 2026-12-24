@@ -1,6 +1,16 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, RefreshCw, Trophy } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Trash2,
+  Trophy,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -107,7 +117,7 @@ function Dashboard() {
                 setPreset(value);
                 if (value !== "custom") setRange(rangeForDays(Number(value)));
               }}
-              className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              className="min-h-11 cursor-pointer rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink shadow-sm transition-colors hover:border-muted/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
             >
               <option value="1">Today</option>
               <option value="7">Last 7 days</option>
@@ -143,33 +153,63 @@ function Dashboard() {
       )}
 
       {loading && !data ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-24 rounded-xl border border-border bg-surface p-4">
-              <div className="skeleton mb-3 h-3 w-20" />
-              <div className="skeleton h-6 w-12" />
+        <div aria-busy="true" aria-label="Loading dashboard">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="rounded-xl border border-border bg-surface p-4 shadow-card md:p-5">
+                <div className="flex items-start justify-between">
+                  <div className="skeleton h-3.5 w-20" />
+                  <div className="skeleton h-9 w-9 rounded-lg" />
+                </div>
+                <div className="skeleton mt-2 h-7 w-16" />
+                <div className="skeleton mt-2 h-3 w-24" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 rounded-xl border border-border bg-surface p-4 shadow-card md:p-5">
+            <div className="skeleton h-4 w-24" />
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="skeleton h-20 rounded-xl" />
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       ) : data ? (
         <>
-          <section aria-label="Lead totals" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <section aria-label="Lead totals" className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
             {[
-              { label: "Total leads", value: data.totals.total, helper: "Not counting junk", href: "/crm/leads" },
-              { label: "Converted", value: data.totals.converted, helper: "Became customers", href: "/crm/leads?status=converted" },
-              { label: "Sold", value: data.totals.sold, helper: "Marked as sold", href: "/crm/leads?lead_type=sold" },
-              { label: "Junk", value: data.totals.junk, helper: "Moved to junk", href: "/crm/junk" },
-            ].map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="rounded-xl border border-border bg-surface p-4 shadow-card transition-colors hover:border-accent/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <p className="text-sm font-medium text-muted">{item.label}</p>
-                <p className="mt-1 text-2xl font-bold tracking-tight text-ink">{formatNumber(item.value)}</p>
-                <p className="text-xs text-muted">{item.helper}</p>
-              </Link>
-            ))}
+              { label: "Total leads", value: data.totals.total, helper: "Not counting junk", href: "/crm/leads", icon: Users, chip: "bg-primary/10 text-primary" },
+              { label: "Converted", value: data.totals.converted, helper: "Became customers", href: "/crm/leads?status=converted", icon: UserCheck, chip: "bg-info-soft text-info" },
+              { label: "Sold", value: data.totals.sold, helper: "Marked as sold", href: "/crm/leads?lead_type=sold", icon: BadgeCheck, chip: "bg-success-soft text-success" },
+              { label: "Junk", value: data.totals.junk, helper: "Moved to junk", href: "/crm/junk", icon: Trash2, chip: "bg-neutralsoft text-muted" },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className="card-interactive group relative overflow-hidden rounded-xl border border-border bg-surface p-4 shadow-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:p-5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-muted">{item.label}</p>
+                    <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", item.chip)} aria-hidden="true">
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                  </div>
+                  <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-ink md:text-[28px] md:leading-9">
+                    {formatNumber(item.value)}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                    <span className="truncate">{item.helper}</span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 shrink-0 -translate-x-1 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100"
+                      aria-hidden="true"
+                    />
+                  </p>
+                </Link>
+              );
+            })}
           </section>
 
           <WorkloadStrip />
@@ -202,11 +242,19 @@ function Dashboard() {
                 <Link
                   key={stage.stage_id}
                   href={`/crm/leads?stage_id=${stage.stage_id}`}
-                  className="min-h-20 bg-surface p-3 transition-colors hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+                  className="group min-h-20 bg-surface p-3 transition-colors hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent md:p-4"
                 >
-                  <p className="truncate text-xs font-medium text-muted">{stage.name}</p>
-                  <p className="mt-1 text-xl font-bold text-ink">{formatNumber(stage.count)}</p>
-                  <p className="text-[11px] text-muted">{stage.probability}% probability</p>
+                  <p className="truncate text-xs font-medium text-muted group-hover:text-ink">{stage.name}</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-ink">{formatNumber(stage.count)}</p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <span className="h-1 flex-1 overflow-hidden rounded-full bg-neutralsoft" aria-hidden="true">
+                      <span
+                        className="block h-full rounded-full bg-accent/70"
+                        style={{ width: `${Math.min(100, Math.max(0, stage.probability))}%` }}
+                      />
+                    </span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-muted">{stage.probability}% probability</span>
+                  </div>
                 </Link>
               ))}
             </div>
@@ -275,7 +323,7 @@ function Dashboard() {
               ) : (
                 <ol className="divide-y divide-border">
                   {data.top_performers.map((person, index) => (
-                    <li key={person.user_id} className="flex items-center gap-3 px-4 py-3 md:px-5">
+                    <li key={person.user_id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-background md:px-5">
                       <span
                         className={cn(
                           "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold",
@@ -290,7 +338,7 @@ function Dashboard() {
                           {person.sold} sold · {person.converted} converted · {formatNumber(person.activities)} activities
                         </p>
                       </div>
-                      <p className="shrink-0 text-xs text-muted">{formatNumber(person.leads)} new leads</p>
+                      <p className="shrink-0 rounded-full bg-neutralsoft px-2 py-0.5 text-xs tabular-nums text-muted">{formatNumber(person.leads)} new leads</p>
                     </li>
                   ))}
                 </ol>
@@ -329,10 +377,13 @@ function TodoTiles({ counts, tab }: { counts: CrmTodoCounts; tab: (typeof TODO_T
         <Link
           key={tile.label}
           href={`${tab.page}?bucket=${tile.bucket}`}
-          className="rounded-xl border border-border bg-background p-3 transition-colors hover:border-accent/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:p-4"
+          className={cn(
+            "card-interactive rounded-xl border p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:p-4",
+            tile.tone === "text-danger" ? "border-danger/30 bg-danger-soft" : "border-border bg-background",
+          )}
         >
           <p className="text-sm font-medium text-muted">{tile.label}</p>
-          <p className={cn("mt-1 text-2xl font-bold", tile.tone)}>{formatNumber(tile.value)}</p>
+          <p className={cn("mt-1 text-2xl font-bold tabular-nums tracking-tight", tile.tone)}>{formatNumber(tile.value)}</p>
           <p className="hidden text-xs text-muted sm:block">{tile.helper}</p>
         </Link>
       ))}
@@ -397,7 +448,7 @@ function CrmCalendar({ initial, today }: { initial: { month: string; days: CrmCa
           <div className="flex items-center gap-1">
             <button
               type="button"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted hover:bg-background"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-background hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               onClick={() => setMonth(shiftMonth(month, -1))}
               aria-label="Previous month"
             >
@@ -406,7 +457,7 @@ function CrmCalendar({ initial, today }: { initial: { month: string; days: CrmCa
             <span className="min-w-32 text-center text-sm font-semibold text-ink">{label}</span>
             <button
               type="button"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted hover:bg-background"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-background hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               onClick={() => setMonth(shiftMonth(month, 1))}
               aria-label="Next month"
             >
@@ -437,8 +488,12 @@ function CrmCalendar({ initial, today }: { initial: { month: string; days: CrmCa
               <div
                 key={key}
                 className={cn(
-                  "min-h-14 rounded-lg border p-1 text-left sm:min-h-16 sm:p-1.5",
-                  isToday ? "border-accent bg-accent-soft" : "border-border bg-surface",
+                  "min-h-14 rounded-lg border p-1 text-left transition-colors sm:min-h-16 sm:p-1.5",
+                  isToday
+                    ? "border-accent bg-accent-soft ring-1 ring-accent/30"
+                    : entry
+                      ? "border-border bg-surface hover:border-muted/40"
+                      : "border-border/70 bg-background",
                 )}
                 aria-label={
                   entry

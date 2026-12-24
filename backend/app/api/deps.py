@@ -26,6 +26,9 @@ def get_current_user(
     user = db.get(User, payload["sub"])
     if user is None or user.status != "active":
         raise AppError(401, "This account is not active. Please contact your administrator.", "account_inactive")
+    # Tokens issued before a password change or reset carry an older version.
+    if int(payload.get("tv", 0)) != int(user.token_version or 0):
+        raise AppError(401, "Your session has expired. Please sign in again.", "invalid_token")
     return user
 
 

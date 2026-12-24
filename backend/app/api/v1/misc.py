@@ -41,6 +41,61 @@ def entity_permission_group(entity_type: str) -> str:
     return ENTITY_GROUP.get(entity_type, "settings")
 
 
+# Profile pictures are managed only through /auth/me/avatar.
+RESERVED_ENTITY_TYPES = frozenset({"user_avatar"})
+
+# Allowed upload extensions and the type they are always served with.
+ALLOWED_UPLOADS = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".csv": "text/csv",
+    ".txt": "text/plain",
+}
+
+_MAGIC = {
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".gif": (b"GIF87a", b"GIF89a"),
+    ".pdf": (b"%PDF-",),
+    ".doc": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),
+    ".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),
+    ".docx": (b"PK\x03\x04",),
+    ".xlsx": (b"PK\x03\x04",),
+}
+
+
+def _content_matches(suffix: str, head: bytes) -> bool:
+    """Check the first bytes so an HTML page cannot be uploaded as a 'picture'."""
+    if suffix == ".webp":
+        return len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    if suffix in (".csv", ".txt"):
+        sample = head[:4096]
+        lowered = sample.lower().lstrip()
+        return b"\x00" not in sample and not lowered.startswith((b"<!doctype", b"<html", b"<svg", b"<script"))
+    return any(head.startswith(magic) for magic in _MAGIC.get(suffix, ()))
+
+
+def _clean_filename(raw: str | None) -> str:
+    """Display name only: no folders, no control characters, at most 200 characters."""
+    name = (raw or "").replace("\\", "/").split("/")[-1]
+    name = "".join(char for char in name if char.isprintable() and char not in '"<>|\u202e\u202d')
+    name = name.strip(" .") or "file"
+    if len(name) > 200:
+        stem, dot, ext = name.rpartition(".")
+        ext = ext[:10] if dot else ""
+        name = (stem if dot else name)[: 200 - len(ext) - 1] + (f".{ext}" if ext else "")
+    return name
+
+
 # --------------------------------------------------------------------------- #
 # Notifications (always current user's own)
 # --------------------------------------------------------------------------- #
@@ -231,32 +286,31 @@ async def upload_attachment(
     if entity_type == "crm_lead":
         _ensure_lead_in_scope(db, user, entity_id)
 
-    mime = file.content_type or "application/octet-stream"
-    allowed = (
-        mime.startswith("image/")
-        or mime.startswith("text/")
-        or mime in {
-            "application/pdf",
-            "application/msword",
-            "application/vnd.ms-excel",
-            "application/csv",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        }
-    )
-    if not allowed:
-        raise AppError(422, "This file type is not allowed. Please upload an image, PDF, Word or Excel file.", "invalid_file_type")
+    if entity_type in RESERVED_ENTITY_TYPES:
+        raise AppError(422, "Invalid record type for the file.", "invalid_entity_type")
+
+    filename = _clean_filename(file.filename)
+    suffix = Path(filename).suffix.lower()
+    mime = ALLOWED_UPLOADS.get(suffix)
+    if mime is None:
+        raise AppError(422, "This file type is not allowed. Please upload an image, PDF, Word, Excel, CSV or text file.", "invalid_file_type")
 
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
-    suffix = Path(file.filename or "").suffix.lower()[:10]
     stored_name = f"{uuid.uuid4().hex}{suffix}"
     path = upload_dir / stored_name
     size = 0
     max_bytes = settings.max_upload_mb * 1024 * 1024
+    first_chunk = True
     try:
         with path.open("wb") as handle:
             while chunk := await file.read(1024 * 1024):
+                if first_chunk:
+                    first_chunk = False
+                    if not _content_matches(suffix, chunk):
+                        handle.close()
+                        path.unlink(missing_ok=True)
+                        raise AppError(422, "The file content does not match its type.", "invalid_file_type")
                 size += len(chunk)
                 if size > max_bytes:
                     handle.close()
@@ -269,11 +323,14 @@ async def upload_attachment(
                 handle.write(chunk)
     finally:
         await file.close()
+    if size == 0:
+        path.unlink(missing_ok=True)
+        raise AppError(422, "Please choose a file to upload.", "empty_file")
 
     attachment = Attachment(
         entity_type=entity_type,
         entity_id=entity_id,
-        filename=file.filename or stored_name,
+        filename=filename,
         stored_name=stored_name,
         mime_type=mime,
         size_bytes=size,
@@ -304,7 +361,16 @@ def download_attachment(
     path = _attachment_path(attachment.stored_name)
     if not path.exists():
         raise AppError(404, "The stored file is missing. Please upload it again.", "file_missing")
-    return FileResponse(path, media_type=attachment.mime_type, filename=attachment.filename)
+    # Always a download with the type from our own allowlist, never rendered inline.
+    suffix = Path(attachment.stored_name).suffix.lower()
+    media_type = ALLOWED_UPLOADS.get(suffix, "application/octet-stream")
+    return FileResponse(
+        path,
+        media_type=media_type,
+        filename=attachment.filename,
+        content_disposition_type="attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
 
 
 # --------------------------------------------------------------------------- #

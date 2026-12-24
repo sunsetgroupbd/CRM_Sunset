@@ -23,6 +23,7 @@ from app.api.v1.crm.common import (
     record_assignment,
     record_stage_change,
     require_assignable_user,
+    require_reassign,
     resolve_target_leads,
     team_for_lead,
     try_clean_mobile,
@@ -233,6 +234,9 @@ def create_lead(
     user: User = Depends(require_permission(GROUP, "edit")),
 ):
     _validate_refs(db, payload)
+    # Without manager rights a new lead can only be assigned to the creator.
+    if any(value and value != user.id for value in (payload.assigned_sr_id, payload.assigned_cr_id)):
+        require_reassign(db, user)
     duplicates = duplicate_mobile_info(db, user, payload.mobile)
     code = next_document_number("lead")
     lead = CrmLead(
@@ -399,6 +403,11 @@ def update_lead(
     old = decorate_lead(db, lead)
     mobile_changed = "mobile" in sent and payload.mobile != lead.mobile
     assignment_changed = False
+    if any(
+        field in sent and getattr(payload, field) != getattr(lead, field)
+        for field in ("assigned_sr_id", "assigned_cr_id")
+    ):
+        require_reassign(db, user)
 
     for role, field in (("sr", "assigned_sr_id"), ("cr", "assigned_cr_id")):
         if field in sent and getattr(payload, field) != getattr(lead, field):
@@ -730,6 +739,7 @@ def bulk_assign(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission(GROUP, "edit")),
 ):
+    require_reassign(db, user)
     target = require_assignable_user(db, payload.user_id)
     leads, missing = resolve_target_leads(db, user, payload.lead_ids, payload.filters)
     updated = 0
@@ -753,6 +763,7 @@ def bulk_transfer(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission(GROUP, "edit")),
 ):
+    require_reassign(db, user)
     target = require_assignable_user(db, payload.to_user_id)
     leads, missing = resolve_target_leads(db, user, payload.lead_ids, payload.filters)
     updated = 0
@@ -781,6 +792,7 @@ def bulk_shuffle(
     ``dry_run`` returns the exact plan counts and a ``seed``. Sending the same seed
     with ``dry_run=false`` reproduces the very same plan.
     """
+    require_reassign(db, user)
     user_ids = list(dict.fromkeys(payload.user_ids))
     targets = {uid: require_assignable_user(db, uid) for uid in user_ids}
     leads, missing = resolve_target_leads(db, user, payload.lead_ids, payload.filters)
@@ -1308,10 +1320,12 @@ def call_logs(
         stmt = stmt.where(CrmCallLog.lead_id == lead_id)
     if user_id:
         stmt = stmt.where(CrmCallLog.user_id == user_id)
-    if date_from:
-        stmt = stmt.where(CrmCallLog.call_time >= datetime.combine(date_from, time.min))
-    if date_to:
-        stmt = stmt.where(CrmCallLog.call_time <= datetime.combine(date_to, time.max))
+    # call_time is UTC; the filter dates are company-local days.
+    start, end = utc_bounds_for_local_dates(db, date_from, date_to)
+    if start is not None:
+        stmt = stmt.where(CrmCallLog.call_time >= start)
+    if end is not None:
+        stmt = stmt.where(CrmCallLog.call_time < end)
     total = count_query(db, stmt)
     rows = db.scalars(stmt.order_by(CrmCallLog.call_time.desc()).offset((page - 1) * page_size).limit(page_size)).all()
     users = user_names(db, [row.user_id for row in rows])

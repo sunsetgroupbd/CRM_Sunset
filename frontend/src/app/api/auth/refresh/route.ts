@@ -4,12 +4,15 @@ import { NextResponse } from "next/server";
 import {
   REFRESH_COOKIE,
   cookieOptions,
+  crossSiteRejection,
   readJson,
   serverApiUrl,
   unauthorized,
 } from "@/lib/server-auth";
 
 export async function POST(request: Request) {
+  const blocked = crossSiteRejection(request);
+  if (blocked) return blocked;
   const cookieStore = await cookies();
   const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
   if (!refreshToken) {

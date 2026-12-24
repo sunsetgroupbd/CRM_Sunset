@@ -10,11 +10,20 @@ import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
 import { api, ApiError } from "@/lib/api";
-import type { CrmDuplicateInfo, CrmLead } from "@/lib/types";
+import type { CrmDuplicateInfo, CrmLead, CrmScope } from "@/lib/types";
 import { currentDateInputValue } from "@/lib/format";
 
 import { toOptions, userOptions } from "@/components/crm/useCrmData";
 import type { CrmAssignableUser, CrmLookups } from "@/lib/types";
+
+/** Keeps the current assignee visible even when they are not in the assignable list. */
+function assigneeOptions(users: CrmAssignableUser[], currentId?: string | null, currentName?: string | null) {
+  const options = userOptions(users, "Unassigned");
+  if (currentId && !options.some((option) => option.value === currentId)) {
+    options.push({ value: currentId, label: currentName ?? "Current assignee" });
+  }
+  return options;
+}
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -68,6 +77,24 @@ export function LeadFormModal({
   const [busy, setBusy] = useState(false);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  // Only team leaders and View All users may change who a lead is assigned to (checked by the API too).
+  const [canReassign, setCanReassign] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    api
+      .get<CrmScope>("/crm/me/scope")
+      .then((scope) => {
+        if (!cancelled) setCanReassign(Boolean(scope.can_reassign));
+      })
+      .catch(() => {
+        if (!cancelled) setCanReassign(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -177,8 +204,9 @@ export function LeadFormModal({
       lead_category_id: form.lead_category_id || null,
       area_id: form.area_id || null,
       project_id: form.project_id || null,
-      assigned_sr_id: form.assigned_sr_id || null,
-      assigned_cr_id: form.assigned_cr_id || null,
+      ...(canReassign
+        ? { assigned_sr_id: form.assigned_sr_id || null, assigned_cr_id: form.assigned_cr_id || null }
+        : {}),
       stage_id: form.stage_id || null,
       lead_date: form.lead_date || null,
       ...(lead ? {} : { note: form.note.trim() || null }),
@@ -363,13 +391,17 @@ export function LeadFormModal({
               label="Assigned sales executive"
               value={form.assigned_sr_id}
               onChange={(event) => update("assigned_sr_id", event.target.value)}
-              options={userOptions(users, "Unassigned")}
+              options={assigneeOptions(users, lead?.assigned_sr_id, lead?.assigned_sr_name)}
+              disabled={!canReassign}
+              helper={canReassign ? undefined : "Your team leader assigns leads."}
             />
             <Select
               label="Assigned customer representative"
               value={form.assigned_cr_id}
               onChange={(event) => update("assigned_cr_id", event.target.value)}
-              options={userOptions(users, "Unassigned")}
+              options={assigneeOptions(users, lead?.assigned_cr_id, lead?.assigned_cr_name)}
+              disabled={!canReassign}
+              helper={canReassign ? undefined : "Your team leader assigns leads."}
             />
           </div>
         </section>

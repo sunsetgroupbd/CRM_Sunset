@@ -153,6 +153,31 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
   has live lead search and a "New lead" button; search-engine setup for `crm.sunsetgroup.tech`;
   forms keep cursor focus in dialogs; slimmer scrollbars; PostgreSQL-safe import job status.
 
+### Security hardening (24 December 2026)
+
+- **Lead reassignment:** only team leaders and View All users can assign, transfer or shuffle leads
+  or change SR/CR. Others can create leads only unassigned or assigned to themselves. `/crm/me/scope`
+  returns `can_reassign`, and the UI hides these controls when it is false. Deleted leads stay visible
+  to their assignee, but bulk actions by filter skip them.
+- **Sessions:** changing a user's password, deactivating them, resetting a password, "sign out
+  everywhere" and refresh-token reuse all end every session at once. Access tokens are cut off too
+  (`users.token_version`). Logout needs only the refresh token.
+- **Sign-in limits:** after `LOGIN_IP_MAX_FAILURES` (default 20) failed sign-ins from one IP in
+  `LOGIN_RATE_WINDOW_MINUTES` (10), that IP gets 429. Unknown Job IDs lock like real accounts.
+  Forgot-password allows 5 per IP per 10 minutes. The limiter runs in memory, for one backend process.
+- **Users:** only a Super Admin can create, edit, promote to or deactivate a Super Admin. Nobody can
+  change their own role. Audit rows never store password hashes; the migration removes old ones.
+- **Files:** attachments accept only office documents, PDF, images and CSV/TXT. The content must match
+  the extension, and files always download as attachments. Imports are capped at 10 MB with per-field
+  length limits; broken files return 422.
+- **Facebook webhook:** the body size is capped (`WEBHOOK_MAX_BYTES`) before the signature check, and
+  audit rows are rate limited per IP.
+- **Headers:** the API and frontend send nosniff, frame-deny, referrer and permissions headers, plus HSTS
+  in production. The frontend auth routes refuse cross-site requests, and the sign-in redirect accepts
+  only same-site paths.
+- **Docker:** the backend runs as a non-root user. Uvicorn trusts `X-Forwarded-For` from
+  `FORWARDED_ALLOW_IPS` (default `*`, so keep `BIND_HOST=127.0.0.1`, now the default).
+
 ---
 
 ## 4. Not implemented or not connected (by design)

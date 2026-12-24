@@ -11,7 +11,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN chmod +x /app/docker-entrypoint.sh
+RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app \
+    && mkdir -p /app/uploads \
+    && chown -R app:app /app \
+    && chmod +x /app/docker-entrypoint.sh
 
 EXPOSE 8000
 

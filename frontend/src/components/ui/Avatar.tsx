@@ -35,7 +35,7 @@ export function Avatar({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold",
+        "inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold ring-1 ring-ink/5",
         sizes[size],
         !src && paletteFor(name ?? "?"),
         className,

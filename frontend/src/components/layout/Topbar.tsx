@@ -112,40 +112,61 @@ function NotificationBell() {
           setOpen((current) => !current);
           if (!open) void loadItems();
         }}
-        className="relative inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className={cn(
+          "relative inline-flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          open ? "bg-neutralsoft text-ink" : "text-muted",
+        )}
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="true"
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
         {unread > 0 && (
-          <span className="absolute right-1.5 top-1.5 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
+          <span className="absolute right-1 top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold tabular-nums text-white ring-2 ring-surface">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface shadow-pop">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <p className="text-sm font-semibold text-ink">Notifications</p>
+        <div className="pop-in absolute -right-12 top-full z-40 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-border bg-surface shadow-pop sm:right-0">
+          <div className="flex items-center justify-between gap-2 border-b border-border py-1.5 pl-4 pr-2">
+            <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+              Notifications
+              {unread > 0 && (
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-accent">
+                  {unread}
+                </span>
+              )}
+            </p>
             <button
               type="button"
               onClick={() => void markAll()}
-              className="inline-flex min-h-8 items-center gap-1 rounded text-xs font-semibold text-primary hover:text-accent"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary transition-colors hover:bg-neutralsoft hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Mark all read
             </button>
           </div>
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-[22rem] overflow-y-auto overscroll-contain">
             {loading ? (
-              <div className="space-y-3 p-4">
-                <div className="skeleton h-4 w-3/4" />
-                <div className="skeleton h-3 w-1/2" />
-                <div className="skeleton h-4 w-2/3" />
+              <div className="space-y-4 p-4" aria-busy="true" aria-label="Loading notifications">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="flex items-start gap-3">
+                    <div className="skeleton h-8 w-8 shrink-0 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <div className="skeleton h-3.5 w-2/3" />
+                      <div className="skeleton h-3 w-full" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : items.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-muted">No notifications yet.</p>
+              <div className="flex flex-col items-center px-4 py-10 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-neutralsoft text-muted" aria-hidden="true">
+                  <Bell className="h-5 w-5" />
+                </span>
+                <p className="mt-3 text-sm text-muted">No notifications yet.</p>
+              </div>
             ) : (
               <ul className="divide-y divide-border">
                 {items.map((item) => (
@@ -153,20 +174,32 @@ function NotificationBell() {
                     <button
                       type="button"
                       onClick={() => void openItem(item)}
-                      className="flex w-full items-start gap-2.5 px-4 py-3 text-left hover:bg-background"
+                      className={cn(
+                        "relative flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent",
+                        !item.is_read && "bg-accent-soft/40",
+                      )}
                     >
                       <span
                         className={cn(
-                          "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                          item.is_read ? "bg-border" : "bg-accent",
+                          "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                          item.is_read ? "bg-neutralsoft text-muted" : "bg-accent-soft text-accent",
                         )}
                         aria-hidden="true"
-                      />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-ink">{item.title}</span>
-                        <span className="mt-0.5 block text-sm text-muted">{item.message}</span>
+                      >
+                        <Bell className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block text-sm text-ink", item.is_read ? "font-medium" : "font-semibold")}>
+                          {item.title}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 block text-sm text-muted">{item.message}</span>
                         <span className="mt-1 block text-xs text-muted">{formatDateTime(item.created_at)}</span>
                       </span>
+                      {!item.is_read && (
+                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent">
+                          <span className="sr-only">Unread</span>
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}
@@ -176,7 +209,7 @@ function NotificationBell() {
           <Link
             href="/settings/notifications"
             onClick={() => setOpen(false)}
-            className="block border-t border-border px-4 py-3 text-center text-sm font-semibold text-primary hover:bg-background"
+            className="flex min-h-11 items-center justify-center border-t border-border bg-background px-4 text-sm font-semibold text-primary transition-colors hover:bg-neutralsoft hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
           >
             View all notifications
           </Link>
@@ -197,7 +230,10 @@ function ProfileMenu() {
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 hover:bg-neutralsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className={cn(
+          "flex min-h-11 items-center gap-2 rounded-lg px-1.5 transition-colors hover:bg-neutralsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          open && "bg-neutralsoft",
+        )}
         aria-label="Open profile menu"
         aria-expanded={open}
         aria-haspopup="true"
@@ -207,22 +243,28 @@ function ProfileMenu() {
           <span className="block truncate text-sm font-semibold text-ink">{user?.name}</span>
           <span className="block truncate text-xs text-muted">{user?.role_name}</span>
         </span>
-        <ChevronDown className="hidden h-4 w-4 text-muted md:block" aria-hidden="true" />
+        <ChevronDown
+          className={cn("hidden h-4 w-4 text-muted transition-transform duration-150 md:block", open && "rotate-180")}
+          aria-hidden="true"
+        />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-border bg-surface shadow-pop">
-          <div className="border-b border-border px-4 py-3">
-            <p className="truncate text-sm font-semibold text-ink">{user?.name}</p>
-            <p className="truncate text-xs text-muted">{user?.email}</p>
-            <p className="mt-1 inline-block rounded bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
-              {user?.role_name}
-            </p>
+        <div className="pop-in absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-border bg-surface shadow-pop">
+          <div className="flex items-center gap-3 border-b border-border bg-background px-4 py-3">
+            <Avatar name={user?.name} src={avatarUrl} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{user?.name}</p>
+              <p className="truncate text-xs text-muted">{user?.email}</p>
+              <p className="mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
+                {user?.role_name}
+              </p>
+            </div>
           </div>
           <div className="p-1.5">
             <Link
               href="/account"
               onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-ink hover:bg-background"
+              className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm text-ink transition-colors hover:bg-neutralsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
               <UserCircle2 className="h-4 w-4 text-muted" aria-hidden="true" />
               My account
@@ -231,7 +273,7 @@ function ProfileMenu() {
               <Link
                 href="/settings"
                 onClick={() => setOpen(false)}
-                className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-ink hover:bg-background"
+                className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm text-ink transition-colors hover:bg-neutralsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
               >
                 <Settings className="h-4 w-4 text-muted" aria-hidden="true" />
                 Settings
@@ -243,7 +285,7 @@ function ProfileMenu() {
                 toggleTheme();
                 setOpen(false);
               }}
-              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-ink hover:bg-background"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-ink transition-colors hover:bg-neutralsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
               {theme === "dark" ? (
                 <Sun className="h-4 w-4 text-muted" aria-hidden="true" />
@@ -255,7 +297,7 @@ function ProfileMenu() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-danger hover:bg-danger-soft"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-danger transition-colors hover:bg-danger-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Sign out
@@ -339,10 +381,10 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         }}
         placeholder="Search leads by name, mobile or code"
         aria-label="Search leads"
-        className="min-h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/20"
+        className="min-h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-ink transition-colors placeholder:text-muted/70 hover:border-muted/40 focus:border-accent focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/20"
       />
       {searchOpen && term.length >= 2 && (
-        <div className="absolute left-0 top-full z-40 mt-2 w-full overflow-hidden rounded-xl border border-border bg-surface shadow-pop">
+        <div className="pop-in absolute left-0 top-full z-40 mt-2 w-full overflow-hidden rounded-xl border border-border bg-surface shadow-pop [transform-origin:top_left]">
           {results.length === 0 ? (
             <p className="px-4 py-4 text-sm text-muted">{searching ? "Searching…" : "No leads found."}</p>
           ) : (
@@ -352,7 +394,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                   <button
                     type="button"
                     onClick={() => goTo(`/crm/leads/${lead.id}`)}
-                    className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-background"
+                    className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
                   >
                     <Avatar name={lead.name} size="sm" />
                     <span className="min-w-0 flex-1">
@@ -369,7 +411,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <button
             type="button"
             onClick={() => goTo(allResultsHref)}
-            className="flex min-h-11 w-full items-center justify-center border-t border-border text-sm font-semibold text-primary hover:bg-background"
+            className="flex min-h-11 w-full items-center justify-center border-t border-border bg-background text-sm font-semibold text-primary transition-colors hover:bg-neutralsoft hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
           >
             See all results
           </button>
@@ -379,12 +421,12 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   ) : null;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 shadow-[0_1px_2px_rgba(16,24,40,0.03)] backdrop-blur supports-[backdrop-filter]:bg-surface/85">
       <div className="flex h-16 items-center gap-2 px-3 md:px-5">
         <button
           type="button"
           onClick={onOpenMenu}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
           aria-label="Open main menu"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
@@ -401,7 +443,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           {can("crm", "edit") && (
             <Link
               href="/crm/leads?new=1"
-              className="mr-1.5 inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3 text-sm font-semibold text-white shadow-sm hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="mr-1.5 inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3 text-sm font-semibold text-white shadow-sm transition-[background-color,transform] hover:bg-accent/90 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">New lead</span>
@@ -412,7 +454,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <button
             type="button"
             onClick={() => setMobileSearch((current) => !current)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-neutralsoft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
             aria-label={mobileSearch ? "Close search" : "Search leads"}
             aria-expanded={mobileSearch}
           >

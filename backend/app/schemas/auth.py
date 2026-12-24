@@ -98,6 +98,8 @@ class ResetPasswordRequest(ORMModel):
     def password_strength(cls, value: str) -> str:
         if not any(char.isalpha() for char in value) or not any(char.isdigit() for char in value):
             raise ValueError("Password must contain at least one letter and one number.")
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password is too long. Use at most 72 bytes (fewer for non-English letters).")
         return value
 
 

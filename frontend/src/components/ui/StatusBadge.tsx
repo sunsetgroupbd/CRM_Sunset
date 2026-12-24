@@ -3,12 +3,12 @@ import { cn } from "@/lib/cn";
 export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral" | "accent";
 
 const tones: Record<StatusTone, string> = {
-  success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
-  danger: "bg-danger-soft text-danger",
-  info: "bg-info-soft text-info",
-  neutral: "bg-neutralsoft text-muted",
-  accent: "bg-accent-soft text-accent",
+  success: "bg-success-soft text-success ring-success/20",
+  warning: "bg-warning-soft text-warning ring-warning/25",
+  danger: "bg-danger-soft text-danger ring-danger/20",
+  info: "bg-info-soft text-info ring-info/20",
+  neutral: "bg-neutralsoft text-muted ring-muted/20",
+  accent: "bg-accent-soft text-accent ring-accent/25",
 };
 
 const dotTones: Record<StatusTone, string> = {
@@ -34,7 +34,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold leading-5 ring-1 ring-inset",
         tones[tone],
         className,
       )}

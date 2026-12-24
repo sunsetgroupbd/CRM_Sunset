@@ -22,8 +22,10 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_permission
 from app.api.utils import count_query, page_dict
 from app.api.v1.crm.common import record_assignment, require_assignable_user, team_for_user, try_clean_mobile, user_names
+from app.core import rate_limit
 from app.core.audit import record_audit
 from app.core.clock import local_today, utc_bounds_for_local_dates
+from app.core.config import settings
 from app.core.database import get_db, now_utc
 from app.core.errors import AppError, not_found
 from app.core.numbering import next_document_number
@@ -82,6 +84,9 @@ def _facebook_credentials(db: Session) -> dict[str, str | None]:
 
 
 def _audit_attempt(db: Session, request: Request, result: str, **extra) -> None:
+    # The webhook is public; cap how many audit rows one IP can create.
+    if not rate_limit.allow_event(request, "fb_webhook_audit", 30, 60):
+        return
     record_audit(
         db, None, "webhook_attempt", "facebook", None, new_values={"result": result, **extra}, request=request
     )
@@ -126,12 +131,28 @@ def _valid_signature(secret: str, body: bytes, header: str | None) -> bool:
     return hmac.compare_digest(expected, header.strip())
 
 
+async def _read_capped_body(request: Request) -> bytes | None:
+    limit = settings.webhook_max_bytes
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        return None
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > limit:
+            return None
+    return bytes(body)
+
+
 @router.post("/facebook/webhook")
 async def receive_webhook(request: Request, db: Session = Depends(get_db)):
+    raw = await _read_capped_body(request)
+    if raw is None:
+        _audit_attempt(db, request, "too_large")
+        return JSONResponse(status_code=413, content={"detail": "The request body is too large.", "code": "payload_too_large"})
     creds = _facebook_credentials(db)
     if not creds["verify_token"] or not creds["app_secret"]:
         return _not_configured_response(db, request, "POST")
-    raw = await request.body()
     if not _valid_signature(creds["app_secret"], raw, request.headers.get("x-hub-signature-256")):
         _audit_attempt(db, request, "bad_signature", bytes=len(raw))
         return JSONResponse(
@@ -152,9 +173,11 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
 
     if data.get("object") == "page":
         pending = 0
-        for entry in data.get("entry") or []:
-            for change in (entry or {}).get("changes") or []:
-                if (change or {}).get("field") == "leadgen":
+        entries = data.get("entry")
+        for entry in entries if isinstance(entries, list) else []:
+            changes = entry.get("changes") if isinstance(entry, dict) else None
+            for change in changes if isinstance(changes, list) else []:
+                if isinstance(change, dict) and change.get("field") == "leadgen":
                     pending += 1
         _audit_attempt(db, request, "graph_api_not_connected", pending_fetch=pending)
         return JSONResponse(

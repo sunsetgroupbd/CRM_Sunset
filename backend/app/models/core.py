@@ -156,6 +156,8 @@ class User(Base, TimestampMixin):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
     failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime)
+    # Bumped on password change/reset and deactivation; older access tokens stop working.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     role: Mapped[Role] = relationship()
     employee: Mapped[Employee | None] = relationship()

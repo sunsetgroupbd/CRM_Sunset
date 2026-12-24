@@ -337,6 +337,8 @@ export interface CrmScope {
   scope: "all" | "team" | "own";
   label: string;
   team_ids: string[];
+  /** Team leaders and View All users may assign, transfer and shuffle leads. */
+  can_reassign?: boolean;
 }
 
 export interface CrmConfigRow {

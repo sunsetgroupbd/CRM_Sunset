@@ -1,5 +1,8 @@
 import type { Config } from "tailwindcss";
 
+/** Theme colours come from RGB channel variables in globals.css so opacity modifiers (e.g. bg-accent/20) work. */
+const rgb = (name: string) => `rgb(var(--rgb-${name}) / <alpha-value>)`;
+
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   darkMode: "class",
@@ -7,36 +10,36 @@ const config: Config = {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "var(--color-primary)",
-          hover: "var(--color-primary-hover)",
+          DEFAULT: rgb("primary"),
+          hover: rgb("primary-hover"),
         },
-        sidebar: "var(--color-sidebar)",
+        sidebar: rgb("sidebar"),
         accent: {
-          DEFAULT: "var(--color-accent)",
-          soft: "var(--color-accent-soft)",
+          DEFAULT: rgb("accent"),
+          soft: rgb("accent-soft"),
         },
-        background: "var(--color-background)",
-        surface: "var(--color-surface)",
-        ink: "var(--color-text)",
-        muted: "var(--color-muted)",
-        border: "var(--color-border)",
+        background: rgb("background"),
+        surface: rgb("surface"),
+        ink: rgb("text"),
+        muted: rgb("muted"),
+        border: rgb("border"),
         success: {
-          DEFAULT: "var(--color-success)",
-          soft: "var(--color-success-soft)",
+          DEFAULT: rgb("success"),
+          soft: rgb("success-soft"),
         },
         warning: {
-          DEFAULT: "var(--color-warning)",
-          soft: "var(--color-warning-soft)",
+          DEFAULT: rgb("warning"),
+          soft: rgb("warning-soft"),
         },
         danger: {
-          DEFAULT: "var(--color-danger)",
-          soft: "var(--color-danger-soft)",
+          DEFAULT: rgb("danger"),
+          soft: rgb("danger-soft"),
         },
         info: {
-          DEFAULT: "var(--color-info)",
-          soft: "var(--color-info-soft)",
+          DEFAULT: rgb("info"),
+          soft: rgb("info-soft"),
         },
-        neutralsoft: "var(--color-neutral-soft)",
+        neutralsoft: rgb("neutral-soft"),
       },
       fontFamily: {
         sans: [
@@ -59,6 +62,7 @@ const config: Config = {
       },
       boxShadow: {
         card: "var(--shadow-card)",
+        "card-hover": "var(--shadow-card-hover)",
         pop: "var(--shadow-pop)",
       },
       screens: {

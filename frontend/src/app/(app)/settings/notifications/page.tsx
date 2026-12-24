@@ -129,7 +129,7 @@ export default function NotificationsPage() {
       />
 
       <Card>
-        <div className="border-b border-border px-4 pt-3 md:px-5">
+        <div className="px-2 pt-1 md:px-3">
           <Tabs
             items={[
               { key: "all", label: "All notifications", count: total },
@@ -144,7 +144,7 @@ export default function NotificationsPage() {
 
         {error ? (
           <CardBody className="flex flex-col items-start gap-3">
-            <p role="alert" className="text-sm font-semibold text-danger">
+            <p role="alert" className="w-full rounded-lg border border-danger/25 bg-danger-soft px-3 py-2.5 text-sm font-semibold text-danger">
               {error}
             </p>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -180,10 +180,13 @@ export default function NotificationsPage() {
               <li
                 key={item.id}
                 className={cn(
-                  "flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-start sm:justify-between md:px-5",
-                  !item.is_read && "bg-accent-soft/30",
+                  "relative flex flex-col gap-3 px-4 py-4 transition-colors sm:flex-row sm:items-start sm:justify-between md:px-5",
+                  item.is_read ? "hover:bg-background" : "bg-accent-soft/40 hover:bg-accent-soft/60",
                 )}
               >
+                {!item.is_read && (
+                  <span className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
+                )}
                 <div className="flex min-w-0 items-start gap-3">
                   <span
                     className={cn(
@@ -212,7 +215,7 @@ export default function NotificationsPage() {
                     <p className="mt-1 text-xs text-muted">{formatDateTime(item.created_at)}</p>
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:ml-4">
+                <div className="flex shrink-0 flex-wrap items-center gap-2 self-start pl-12 sm:ml-4 sm:pl-0">
                   {notificationHref(item) && (
                     <Button
                       variant="secondary"
