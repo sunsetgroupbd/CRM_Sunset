@@ -1,3 +1,4 @@
+from datetime import date
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -51,10 +52,12 @@ class Settings(BaseSettings):
 
     # Meetings pulled from the Sunset Call Dashboard (GET, X-API-Key header). The pull is off
     # until CALL_DASHBOARD_API_KEY is set; it then runs every CALL_DASHBOARD_FETCH_MINUTES.
-    call_dashboard_meetings_url: str = "https://callapi.sunsetgroup.com/api/v1/integrations/meetings"
+    call_dashboard_meetings_url: str = "https://callapi.sunsetgroupbd.com/api/v1/integrations/meetings"
     call_dashboard_api_key: str | None = None
     call_dashboard_fetch_minutes: int = 2
     call_dashboard_timeout_seconds: int = 20
+    # The first pull reads every meeting dated from this day on.
+    call_dashboard_history_from: date = date(2024, 1, 1)
 
     # Swagger UI / ReDoc under /api/v1. Development shows them by default; production
     # shows them when API_DOCS_ENABLED=true. Setting both credentials protects the docs

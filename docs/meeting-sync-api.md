@@ -129,7 +129,7 @@ A meeting without an `external_id` is reported with `"external_id": null`.
 The CRM can also fetch meetings itself. Code: `backend/app/services/meeting_fetch.py`.
 
 ```
-GET https://callapi.sunsetgroup.com/api/v1/integrations/meetings?updated_since=<ISO time>
+GET https://callapi.sunsetgroupbd.com/api/v1/integrations/meetings?date_from=&date_to=&updated_since=&page=&page_size=500
 X-API-Key: <key>
 ```
 
@@ -140,8 +140,11 @@ X-API-Key: <key>
 - **Response:** a list of meetings, or an object with the list under `meetings`, `items`, `data` or
   `results`. Each meeting uses the fields above. Paging follows `next` / `next_url` / `links.next`,
   `next_cursor`, or `page` + `total_pages`.
-- **Changes only:** `updated_since` is the newest `updated_at` seen, minus 10 minutes. If the Dashboard
-  ignores it, the whole list comes back and unchanged meetings are skipped.
+- **Date windows:** the Dashboard filters by meeting date (default last 30 days, at most 366 days per
+  request). The first pull reads every date from `CALL_DASHBOARD_HISTORY_FROM` (default 2024-01-01) to a year
+  ahead; later pulls read a year either side of today.
+- **Changes only:** after the first pull, `updated_since` is the newest `updated_at` seen, minus 10 minutes.
+  Paging follows `page` / `page_size` / `total`.
 - **Saving:** the same upsert as the push API (no duplicates, older copies skipped, deletes hidden).
 - **Status:** `GET /api/v1/crm/meetings/fetch-status`; `POST /api/v1/crm/meetings/fetch` fetches now. The
   Meetings page shows the last fetch time or the error (for example the address cannot be found or the key is

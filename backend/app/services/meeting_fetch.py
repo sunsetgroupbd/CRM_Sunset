@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
@@ -28,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit
+from app.core.clock import local_today
 from app.core.config import settings
 from app.core.database import SessionLocal, now_utc
 from app.models import CrmSetting
@@ -39,6 +40,8 @@ BATCH = 200
 MAX_PAGES = 100
 OVERLAP = timedelta(minutes=10)  # re-read a little before the last change, in case clocks differ
 MANUAL_MIN_SECONDS = 15
+WINDOW_DAYS = 366
+PAGE_SIZE = 500
 LIST_KEYS = ("meetings", "items", "data", "results")
 
 _lock = threading.Lock()
@@ -114,7 +117,20 @@ def _next_request(body: Any, url: str, params: dict[str, Any]) -> tuple[str, dic
         return url, {**params, "page": page + 1}
     if body.get("has_more") is True and isinstance(page, int):
         return url, {**params, "page": page + 1}
+    total, size = body.get("total"), body.get("page_size")
+    if isinstance(page, int) and isinstance(total, int) and isinstance(size, int) and size > 0 and page * size < total:
+        return url, {**params, "page": page + 1}
     return None
+
+
+def date_windows(start: date, end: date) -> list[tuple[date, date]]:
+    """Split start..end into spans the Dashboard accepts (it allows at most 366 days per request)."""
+    spans = []
+    while start <= end:
+        stop = min(end, start + timedelta(days=WINDOW_DAYS - 1))
+        spans.append((start, stop))
+        start = stop + timedelta(days=1)
+    return spans
 
 
 def _parse_time(value: Any) -> datetime | None:
@@ -129,37 +145,50 @@ def _parse_time(value: Any) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
-def _download(since: datetime | None) -> tuple[list[Any], datetime | None]:
-    url = settings.call_dashboard_meetings_url
+def _error_detail(response: httpx.Response) -> str:
+    try:
+        detail = response.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    return f": {detail.strip().rstrip('.')}" if isinstance(detail, str) and detail.strip() else ""
+
+
+def _download(since: datetime | None, windows: list[tuple[date, date]]) -> tuple[list[Any], datetime | None]:
+    base_url = settings.call_dashboard_meetings_url
     headers = {"X-API-Key": (settings.call_dashboard_api_key or "").strip(), "Accept": "application/json"}
-    params: dict[str, Any] = {}
+    base: dict[str, Any] = {"page_size": PAGE_SIZE}
     if since is not None:
-        params["updated_since"] = since.isoformat(timespec="seconds").replace("+00:00", "Z")
+        base["updated_since"] = since.isoformat(timespec="seconds").replace("+00:00", "Z")
     meetings: list[Any] = []
     newest: datetime | None = None
     host = source_host()
     try:
         with httpx.Client(timeout=settings.call_dashboard_timeout_seconds, follow_redirects=True) as client:
-            for _ in range(MAX_PAGES):
-                response = client.get(url, headers=headers, params=params or None)
-                if response.status_code in (401, 403):
-                    raise FetchError(f"The Call Dashboard refused the API key ({response.status_code}).")
-                if response.status_code >= 400:
-                    raise FetchError(f"The Call Dashboard answered with an error ({response.status_code}).")
-                try:
-                    body = response.json()
-                except ValueError:
-                    raise FetchError("The Call Dashboard did not send JSON.") from None
-                items, raw = _extract(body)
-                meetings.extend(items)
-                for item in items:
-                    changed = _parse_time(item.get("updated_at")) if isinstance(item, dict) else None
-                    if changed and (newest is None or changed > newest):
-                        newest = changed
-                following = _next_request(raw, url, params)
-                if following is None:
-                    break
-                url, params = following
+            for date_from, date_to in windows:
+                url = base_url
+                params = {**base, "date_from": date_from.isoformat(), "date_to": date_to.isoformat()}
+                for _ in range(MAX_PAGES):
+                    response = client.get(url, headers=headers, params=params or None)
+                    if response.status_code in (401, 403):
+                        raise FetchError(f"The Call Dashboard refused the API key ({response.status_code}).")
+                    if response.status_code >= 400:
+                        raise FetchError(
+                            f"The Call Dashboard answered with an error ({response.status_code}){_error_detail(response)}."
+                        )
+                    try:
+                        body = response.json()
+                    except ValueError:
+                        raise FetchError("The Call Dashboard did not send JSON.") from None
+                    items, raw = _extract(body)
+                    meetings.extend(items)
+                    for item in items:
+                        changed = _parse_time(item.get("updated_at")) if isinstance(item, dict) else None
+                        if changed and (newest is None or changed > newest):
+                            newest = changed
+                    following = _next_request(raw, url, params)
+                    if following is None or not items:
+                        break
+                    url, params = following
     except FetchError:
         raise
     except httpx.ConnectError as exc:
@@ -193,8 +222,14 @@ def fetch_meetings(db: Session, *, trigger: str, actor_id: str | None = None) ->
 
         since = _parse_time(state.get("cursor"))
         state["last_attempt_at"] = now.isoformat(timespec="seconds")
+        today = local_today(db)
+        # First run: every meeting date from the history start; later runs: changes within a
+        # year either side of today (the Dashboard filters by meeting date, 366 days at a time).
+        backfill = not state.get("backfilled")
+        start = settings.call_dashboard_history_from if backfill else today - timedelta(days=WINDOW_DAYS - 1)
+        windows = date_windows(min(start, today), today + timedelta(days=WINDOW_DAYS - 1))
         try:
-            raws, newest = _download(since - OVERLAP if since else None)
+            raws, newest = _download(None if backfill or since is None else since - OVERLAP, windows)
         except FetchError as exc:
             state.update(status="error", error=str(exc))
             _save_state(db, state)
@@ -213,7 +248,7 @@ def fetch_meetings(db: Session, *, trigger: str, actor_id: str | None = None) ->
         totals["errors"] = errors[:20]
         if newest and (since is None or newest > since):
             state["cursor"] = newest.isoformat(timespec="seconds")
-        state.update(status="ok", error=None, last_success_at=now.isoformat(timespec="seconds"), result=totals)
+        state.update(status="ok", error=None, last_success_at=now.isoformat(timespec="seconds"), result=totals, backfilled=True)
         _save_state(db, state)
         if totals["created"] or totals["updated"]:
             record_audit(
