@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter } from "lucide-react";
+import { Filter, RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
@@ -67,6 +67,7 @@ function MeetingsView() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,6 +80,7 @@ function MeetingsView() {
       setRows(data.items);
       setTotal(data.total);
       setSummary(data.summary);
+      setUpdatedAt(new Date());
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "The meetings could not be loaded.");
     } finally {
@@ -182,17 +184,32 @@ function MeetingsView() {
     <>
       <PageHeader
         title="Meetings"
+        description={
+          updatedAt
+            ? `Updated ${updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+            : undefined
+        }
         actions={
-          <Button
-            variant="secondary"
-            leftIcon={<Filter className="h-4 w-4" aria-hidden="true" />}
-            onClick={() => {
-              setDraft(applied);
-              setFilterOpen(true);
-            }}
-          >
-            Filters{activeCount > 0 ? ` (${activeCount})` : ""}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              leftIcon={<RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden="true" />}
+              onClick={() => void load()}
+              disabled={loading}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="secondary"
+              leftIcon={<Filter className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => {
+                setDraft(applied);
+                setFilterOpen(true);
+              }}
+            >
+              Filters{activeCount > 0 ? ` (${activeCount})` : ""}
+            </Button>
+          </div>
         }
       />
 
