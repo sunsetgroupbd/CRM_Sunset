@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { PermissionGate } from "@/components/auth/PermissionGate";
 import { ResourcePage, type ResourceField } from "@/components/settings/ResourcePage";
 import type { DataColumn } from "@/components/ui/DataTable";
@@ -108,6 +110,22 @@ export default function UsersPage() {
         ),
     },
     { key: "status", header: "Status", render: (row) => booleanBadge(row.status === "active", "Active", "Inactive") },
+    {
+      key: "meetings",
+      header: "Meetings",
+      render: (row) =>
+        row.job_id ? (
+          <Link
+            href={`/crm/meetings?job_id=${encodeURIComponent(row.job_id)}`}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+          >
+            View
+          </Link>
+        ) : (
+          "—"
+        ),
+    },
     { key: "last_login_at", header: "Last sign-in", sortable: true, render: (row) => (row.last_login_at ? formatDateTime(row.last_login_at) : "Never") },
     { key: "created_at", header: "Added", sortable: true, render: (row) => formatDate(row.created_at) },
   ];

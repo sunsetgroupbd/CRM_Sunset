@@ -573,6 +573,55 @@ export interface CrmTransferRow extends CrmAssignment {
   lead_name: string | null;
 }
 
+export type CrmMeetingType = "indoor" | "outdoor" | "team" | "mg" | "fair";
+export type CrmMeetingStatus = "in_progress" | "done" | "cancelled";
+
+/** A meeting synced from the Sunset Call Dashboard. */
+export interface CrmMeeting {
+  id: string;
+  external_id: string;
+  meeting_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  duration_min: number;
+  user_id: string | null;
+  employee_name: string | null;
+  job_id: string;
+  type: CrmMeetingType;
+  title: string | null;
+  status: CrmMeetingStatus;
+  cancel_reason: string | null;
+  purpose: string | null;
+  lead_id: string | null;
+  lead_code: string | null;
+  lead_name: string | null;
+  customer_name: string | null;
+  customer_mobile: string | null;
+  customer_stage: string | null;
+  clients: number;
+  guests: number;
+  extra_clients: number;
+  extra_guests: number;
+  campaign_id: string | null;
+  campaign_name: string | null;
+  note: string | null;
+  updated_at: string;
+}
+
+export interface CrmMeetingSummary {
+  total: number;
+  in_progress: number;
+  done: number;
+  cancelled: number;
+  duration_min: number;
+  clients: number;
+  guests: number;
+}
+
+export interface CrmMeetingsPage extends Page<CrmMeeting> {
+  summary: CrmMeetingSummary;
+}
+
 export interface CrmQueueCounts {
   due_today: number;
   overdue: number;

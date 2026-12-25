@@ -93,6 +93,10 @@ it deletes the database volume.
   `POST /crm/call-sync` (save calls on the matching lead, source `app`, once per device call id; other numbers are
   ignored). Calls show Connected / Not connected; call reports have Connected and Not connected counts. API doc:
   `docs/call-sync-api.md`, code in `backend/app/api/v1/crm/call_sync.py`.
+- **Meeting sync (Call Dashboard):** `POST /crm/meetings/sync` upserts 1-200 meetings by `external_id`
+  (older `updated_at` skipped, bad rows in `errors`, `deleted: true` hides). The token needs CRM View All + Edit.
+  Shown on the Meetings page (sidebar, Sales), the lead's Meetings tab and per user (Settings -> Users).
+  API doc: `docs/meeting-sync-api.md`, code in `backend/app/api/v1/crm/meetings.py`.
 - **Lead import:** the file name can carry the owner and category, `JobID_Category.csv` (e.g. `20260001_Hot.csv`).
   The Job ID matches case-insensitively and every lead goes to that user. Any word after it that matches an active
   lead category (ignoring case, spaces and hyphens) is the category. Precedence: a Category column per row, then the

@@ -8,6 +8,7 @@ from app.api.v1.crm import (
     facebook,
     imports,
     leads,
+    meetings,
     reports,
     sms,
     visits,
@@ -23,6 +24,7 @@ crm_router.include_router(customers.router)
 crm_router.include_router(imports.router)
 crm_router.include_router(sms.router)
 crm_router.include_router(call_sync.router)
+crm_router.include_router(meetings.router)
 crm_router.include_router(facebook.router)
 crm_router.include_router(reports.router)
 crm_router.include_router(workload.router)

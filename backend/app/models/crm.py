@@ -471,6 +471,54 @@ class CrmCallLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, nullable=False)
 
 
+class CrmMeeting(Base):
+    """Meetings sent by the Sunset Call Dashboard (indoor, outdoor, team, MG, fair).
+
+    One row per Dashboard meeting, upserted by ``external_id``. Business dates and
+    times are naive Asia/Dhaka; ``source_updated_at`` and ``created_at`` are UTC.
+    """
+
+    __tablename__ = "crm_meetings"
+    __table_args__ = (
+        Index("ix_crm_meetings_meeting_date", "meeting_date"),
+        Index("ix_crm_meetings_user_date", "user_id", "meeting_date"),
+        Index("ix_crm_meetings_lead_id", "lead_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    external_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
+    job_id: Mapped[str] = mapped_column(String(30), nullable=False)
+    employee_name: Mapped[str | None] = mapped_column(String(150))
+    meeting_date: Mapped[date] = mapped_column(Date, nullable=False)
+    meeting_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200))
+    start_time: Mapped[str | None] = mapped_column(String(5))
+    end_time: Mapped[str | None] = mapped_column(String(5))
+    duration_min: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    cancel_reason: Mapped[str | None] = mapped_column(String(255))
+    purpose: Mapped[str | None] = mapped_column(String(30))
+    lead_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("crm_leads.id", ondelete="SET NULL"))
+    customer_name: Mapped[str | None] = mapped_column(String(150))
+    customer_mobile: Mapped[str | None] = mapped_column(String(20))
+    customer_lead_code: Mapped[str | None] = mapped_column(String(30))
+    customer_stage: Mapped[str | None] = mapped_column(String(10))
+    clients: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    guests: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    extra_clients: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    extra_guests: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    campaign_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("crm_campaigns.id", ondelete="SET NULL")
+    )
+    note: Mapped[str | None] = mapped_column(Text)
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    source_updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    synced_by: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, onupdate=now_utc, nullable=False)
+
+
 class CrmSetting(Base):
     __tablename__ = "crm_settings"
 

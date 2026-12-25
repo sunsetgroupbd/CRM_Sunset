@@ -153,6 +153,18 @@ Legend: **Done** = working end to end (screen + backend). **Partial** = works wi
   has live lead search and a "New lead" button; search-engine setup for `crm.sunsetgroup.tech`;
   forms keep cursor focus in dialogs; slimmer scrollbars; PostgreSQL-safe import job status.
 
+### Meetings from the Call Dashboard (25 December 2026)
+
+- `POST /api/v1/crm/meetings/sync` takes 1-200 Indoor / Outdoor / Team / MG / Fair meetings per call and
+  upserts them by the Dashboard's `external_id`. Older copies are skipped, a bad meeting is listed in `errors`
+  while the rest save, and `deleted: true` hides a meeting. Employees match by Job ID; leads by CRM lead id,
+  lead code, then mobile (no match = saved without a lead); fairs link to the CRM campaign. The token needs
+  CRM View All + Edit. API guide: `docs/meeting-sync-api.md`.
+- **Meetings** page in the sidebar (Sales): filters for date range, employee, type and status, status count
+  cards, and columns date, time, employee, type, customer, stage, purpose, duration, clients / guests and
+  status. Scoped like leads.
+- Each lead has a **Meetings** tab; Settings -> Users has a Meetings link per user.
+
 ### Security hardening (24 December 2026)
 
 - **Lead reassignment:** only team leaders and View All users can assign, transfer or shuffle leads

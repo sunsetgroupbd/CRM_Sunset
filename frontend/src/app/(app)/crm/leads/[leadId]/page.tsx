@@ -24,6 +24,7 @@ import { LeadBulkModal } from "@/components/crm/LeadBulkModal";
 import { PROPERTY_TYPES } from "@/components/crm/FollowUpForm";
 import { LeadFormModal } from "@/components/crm/LeadFormModal";
 import { CancelVisitModal, CompleteVisitModal, visitIsOpen, visitStatus, visitTone } from "@/components/crm/VisitDialogs";
+import { MeetingList } from "@/components/crm/meetings";
 import { statusToneForLead, toOptions, useAssignableUsers, useCrmLookups, userOptions } from "@/components/crm/useCrmData";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -42,7 +43,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
 import { api, apiDownload, ApiError, saveBlob } from "@/lib/api";
 import { currentDateInputValue, formatDate, formatDateTime, formatMoney, formatPhone, formatUtcDateTime, titleCase, whatsappLink } from "@/lib/format";
-import type { CrmAttachment, CrmLeadDetail, CrmVisit, Page } from "@/lib/types";
+import type { CrmAttachment, CrmLeadDetail, CrmMeeting, CrmMeetingsPage, CrmVisit, Page } from "@/lib/types";
 
 type DialogKind =
   | "note"
@@ -90,6 +91,9 @@ export default function LeadDetailPage() {
   const [visitAction, setVisitAction] = useState<{ kind: "complete" | "cancel"; visit: CrmVisit } | null>(null);
   const [attachments, setAttachments] = useState<CrmAttachment[]>([]);
   const [attachmentsLoading, setAttachmentsLoading] = useState(false);
+  const [meetings, setMeetings] = useState<CrmMeeting[]>([]);
+  const [meetingsTotal, setMeetingsTotal] = useState(0);
+  const [meetingsLoading, setMeetingsLoading] = useState(true);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -131,6 +135,28 @@ export default function LeadDetailPage() {
   useEffect(() => {
     if (tab === "attachments") void loadAttachments();
   }, [tab, loadAttachments]);
+
+  // Meetings come from the Call Dashboard sync; loaded once so the tab can show a count.
+  useEffect(() => {
+    let cancelled = false;
+    setMeetingsLoading(true);
+    api
+      .get<CrmMeetingsPage>("/crm/meetings", { lead_id: leadId, page_size: 100 })
+      .then((data) => {
+        if (cancelled) return;
+        setMeetings(data.items);
+        setMeetingsTotal(data.total);
+      })
+      .catch(() => {
+        if (!cancelled) setMeetings([]);
+      })
+      .finally(() => {
+        if (!cancelled) setMeetingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [leadId]);
 
   async function uploadAttachment(file: File) {
     const form = new FormData();
@@ -214,6 +240,7 @@ export default function LeadDetailPage() {
   const tabs = [
     { key: "follow-up", label: "Follow-up", count: lead.activities.length },
     { key: "visits", label: "Visits", count: lead.visits.length },
+    { key: "meetings", label: "Meetings", count: meetingsTotal },
     { key: "attachments", label: "Attachments", count: attachments.length },
     { key: "requirements", label: "Requirements", count: lead.requirements.length },
     { key: "sms", label: "SMS", count: smsMessages.length },
@@ -541,6 +568,13 @@ export default function LeadDetailPage() {
                 ))}
               </ul>
             )}
+          </Card>
+        )}
+
+        {tab === "meetings" && (
+          <Card>
+            <CardHeader title="Meetings" />
+            <MeetingList meetings={meetings} loading={meetingsLoading} />
           </Card>
         )}
 
