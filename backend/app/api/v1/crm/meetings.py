@@ -208,11 +208,24 @@ def sync_meetings(
     if not can_view_all(db, actor, GROUP):
         raise AppError(403, "This account may not sync meetings. It needs CRM View All and Edit.", "meeting_sync_not_allowed")
 
+    result = upsert_meetings(db, payload.meetings, actor.id)
+    if result["created"] or result["updated"]:
+        record_audit(
+            db, actor.id, "meeting_sync", "crm_meeting", None,
+            new_values={**{k: result[k] for k in ("received", "created", "updated", "skipped")}, "errors": len(result["errors"])},
+            request=request,
+        )
+    db.commit()
+    return result
+
+
+def upsert_meetings(db: Session, raws: list[Any], actor_id: str | None) -> dict[str, Any]:
+    """Save Dashboard meetings (pushed or pulled). Flushes but does not commit."""
     resolver = _Resolver(db)
     counts = {"created": 0, "updated": 0, "skipped": 0}
     errors: list[dict[str, Any]] = []
 
-    for raw in payload.meetings:
+    for raw in raws:
         raw_id = raw.get("external_id") if isinstance(raw, dict) else None
         external_ref = str(raw_id).strip() if raw_id not in (None, "") else None
         try:
@@ -237,26 +250,44 @@ def sync_meetings(
                 lead = resolver.lead(item.customer)
                 campaign_id = resolver.campaign_id(item.fair_crm_id)
                 if row is None:
-                    row = CrmMeeting(external_id=item.external_id, synced_by=actor.id)
+                    row = CrmMeeting(external_id=item.external_id, synced_by=actor_id)
                     _apply(row, item, user, lead, campaign_id)
                     db.add(row)
                     db.flush()
                     counts["created"] += 1
                 else:
                     _apply(row, item, user, lead, campaign_id)
-                    row.synced_by = actor.id
+                    row.synced_by = actor_id
                     db.flush()
                     counts["updated"] += 1
         except Exception:  # one broken row must not lose the rest of the batch
             errors.append({"external_id": item.external_id, "error": "could not be saved"})
 
-    if counts["created"] or counts["updated"]:
-        record_audit(
-            db, actor.id, "meeting_sync", "crm_meeting", None,
-            new_values={**counts, "received": len(payload.meetings), "errors": len(errors)}, request=request,
-        )
-    db.commit()
-    return {"received": len(payload.meetings), **counts, "errors": errors}
+    return {"received": len(raws), **counts, "errors": errors}
+
+
+# --------------------------------------------------------------------------- #
+# Pull from the Call Dashboard (also runs on a timer; see app/services/meeting_fetch.py)
+# --------------------------------------------------------------------------- #
+@router.get("/meetings/fetch-status")
+def meeting_fetch_status(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission(GROUP, "view")),
+):
+    from app.services import meeting_fetch
+
+    return meeting_fetch.status(db)
+
+
+@router.post("/meetings/fetch")
+def fetch_meetings_now(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(GROUP, "view")),
+):
+    """Pull new and changed meetings from the Call Dashboard now (the Refresh button)."""
+    from app.services import meeting_fetch
+
+    return meeting_fetch.fetch_meetings(db, trigger="manual", actor_id=user.id)
 
 
 # --------------------------------------------------------------------------- #

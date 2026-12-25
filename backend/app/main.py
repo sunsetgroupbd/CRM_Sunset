@@ -1,4 +1,6 @@
+import asyncio
 import base64
+import contextlib
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,7 +21,17 @@ from app.core.errors import AppError
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
-    yield
+    from app.services import meeting_fetch
+
+    # Pull meetings from the Call Dashboard every few minutes once its API key is set.
+    task = asyncio.create_task(meeting_fetch.run_schedule()) if meeting_fetch.configured() else None
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
 
 API_DOCS_BASE = f"{settings.api_v1_prefix}/docs"

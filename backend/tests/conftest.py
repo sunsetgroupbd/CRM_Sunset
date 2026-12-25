@@ -20,6 +20,8 @@ os.environ["CORS_ORIGINS"] = "http://localhost:3000"
 os.environ["LOGIN_MAX_ATTEMPTS"] = "5"
 # Never reach the real Supabase from tests, even if backend/.env sets it.
 os.environ["SUPABASE_DB_URL"] = ""
+# Never pull from the real Call Dashboard in tests (no background fetch either).
+os.environ["CALL_DASHBOARD_API_KEY"] = ""
 
 import pytest
 from fastapi.testclient import TestClient

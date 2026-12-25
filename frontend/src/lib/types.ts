@@ -618,6 +618,18 @@ export interface CrmMeetingSummary {
   guests: number;
 }
 
+/** Pull from the Call Dashboard API (GET /crm/meetings/fetch-status). */
+export interface CrmMeetingFetchStatus {
+  configured: boolean;
+  source: string | null;
+  interval_minutes: number;
+  status: "ok" | "error" | "not_configured" | "running" | null;
+  last_attempt_at: string | null;
+  last_success_at: string | null;
+  error: string | null;
+  result: { received: number; created: number; updated: number; skipped: number; error_count?: number } | null;
+}
+
 export interface CrmMeetingsPage extends Page<CrmMeeting> {
   summary: CrmMeetingSummary;
 }

@@ -124,6 +124,29 @@ A meeting without an `external_id` is reported with `"external_id": null`.
 | 422 | Body shape wrong, or not 1 to 200 meetings. |
 | 500 | Server error. Send the batch again later; upsert prevents duplicates. |
 
+## Pull from the Call Dashboard (CRM fetches)
+
+The CRM can also fetch meetings itself. Code: `backend/app/services/meeting_fetch.py`.
+
+```
+GET https://callapi.sunsetgroup.com/api/v1/integrations/meetings?updated_since=<ISO time>
+X-API-Key: <key>
+```
+
+- **Settings** (VPS `.env`): `CALL_DASHBOARD_API_KEY` (empty = off), `CALL_DASHBOARD_MEETINGS_URL`,
+  `CALL_DASHBOARD_FETCH_MINUTES` (default 2). Restart the backend after changing them.
+- **When:** every `CALL_DASHBOARD_FETCH_MINUTES` in the background, and when anyone presses **Refresh** on
+  the Meetings page (at most once per 15 seconds).
+- **Response:** a list of meetings, or an object with the list under `meetings`, `items`, `data` or
+  `results`. Each meeting uses the fields above. Paging follows `next` / `next_url` / `links.next`,
+  `next_cursor`, or `page` + `total_pages`.
+- **Changes only:** `updated_since` is the newest `updated_at` seen, minus 10 minutes. If the Dashboard
+  ignores it, the whole list comes back and unchanged meetings are skipped.
+- **Saving:** the same upsert as the push API (no duplicates, older copies skipped, deletes hidden).
+- **Status:** `GET /api/v1/crm/meetings/fetch-status`; `POST /api/v1/crm/meetings/fetch` fetches now. The
+  Meetings page shows the last fetch time or the error (for example the address cannot be found or the key is
+  refused).
+
 ## Reading meetings
 
 `GET /api/v1/crm/meetings` (CRM View). Filters: `date_from`, `date_to`, `job_id` (employee Job ID, not

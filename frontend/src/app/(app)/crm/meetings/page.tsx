@@ -26,8 +26,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatNumber } from "@/lib/format";
-import type { CrmMeeting, CrmMeetingSummary, CrmMeetingsPage } from "@/lib/types";
+import { formatDate, formatNumber, formatUtcDateTime } from "@/lib/format";
+import type { CrmMeeting, CrmMeetingFetchStatus, CrmMeetingSummary, CrmMeetingsPage } from "@/lib/types";
 
 const TYPE_OPTIONS = [
   { value: "", label: "All types" },
@@ -52,6 +52,30 @@ export default function MeetingsPage() {
   );
 }
 
+function FetchStatusLine({ status }: { status: CrmMeetingFetchStatus }) {
+  if (!status.configured) {
+    return <p className="mb-3 text-sm text-muted">Call Dashboard not connected yet.</p>;
+  }
+  const lastSuccess = status.last_success_at ? formatUtcDateTime(status.last_success_at) : null;
+  if (status.status === "error") {
+    return (
+      <div className="mb-3 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger" role="status">
+        Could not fetch from the Call Dashboard: {status.error}
+        {lastSuccess && <span className="block text-xs text-muted">Last successful fetch {lastSuccess}</span>}
+      </div>
+    );
+  }
+  const result = status.result;
+  return (
+    <p className="mb-3 text-sm text-muted">
+      {lastSuccess ? `Fetched from the Call Dashboard ${lastSuccess}` : "Waiting for the first fetch from the Call Dashboard"}
+      {result && (result.created || result.updated) ? ` · ${result.created} new, ${result.updated} updated` : ""}
+      {result?.error_count ? ` · ${result.error_count} not saved` : ""}
+      {` · every ${status.interval_minutes} min`}
+    </p>
+  );
+}
+
 function MeetingsView() {
   const params = useSearchParams();
   const { users } = useAssignableUsers();
@@ -68,6 +92,8 @@ function MeetingsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [fetchStatus, setFetchStatus] = useState<CrmMeetingFetchStatus | null>(null);
+  const [fetching, setFetching] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,6 +118,26 @@ function MeetingsView() {
     const timer = window.setTimeout(() => void load(), 200);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    api
+      .get<CrmMeetingFetchStatus>("/crm/meetings/fetch-status")
+      .then(setFetchStatus)
+      .catch(() => setFetchStatus(null));
+  }, []);
+
+  // Refresh: pull new meetings from the Call Dashboard first, then reload the list.
+  async function refresh() {
+    setFetching(true);
+    try {
+      setFetchStatus(await api.post<CrmMeetingFetchStatus>("/crm/meetings/fetch", {}));
+    } catch {
+      // The list below still reloads; the status line keeps the last known state.
+    } finally {
+      setFetching(false);
+    }
+    await load();
+  }
 
   const activeCount = Object.values(applied).filter(Boolean).length;
   const sameJob = (a?: string | null, b?: string | null) => Boolean(a && b && a.toUpperCase() === b.toUpperCase());
@@ -193,9 +239,9 @@ function MeetingsView() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
-              leftIcon={<RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden="true" />}
-              onClick={() => void load()}
-              disabled={loading}
+              leftIcon={<RefreshCw className={cn("h-4 w-4", (loading || fetching) && "animate-spin")} aria-hidden="true" />}
+              onClick={() => void refresh()}
+              disabled={loading || fetching}
             >
               Refresh
             </Button>
@@ -212,6 +258,8 @@ function MeetingsView() {
           </div>
         }
       />
+
+      {fetchStatus && <FetchStatusLine status={fetchStatus} />}
 
       {chips.length > 0 && (
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
