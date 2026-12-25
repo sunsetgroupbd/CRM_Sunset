@@ -98,8 +98,25 @@ Content-Type: application/json
 1. **Employee:** the CRM user whose linked employee has this Job ID. None -> error `job_id not found`.
 2. **Lead:** `customer.crm_lead_id`, then `customer.lead_code`, then `customer.mobile` (normalised;
    matches the lead's mobile or secondary phone, newest lead first). Deleted leads are not matched.
-   No match -> saved without a lead.
+   No match -> a new lead for indoor / outdoor meetings (see below); otherwise saved without a lead.
 3. **Fair:** `fair_crm_id` links the meeting to that campaign when it exists.
+
+## Saved onto leads
+
+Indoor and outdoor meetings with a customer are written onto the CRM lead (pushed or pulled alike).
+Code: `backend/app/services/meeting_leads.py`.
+
+- **New customer:** a new lead with the customer's name and mobile, source **Call Dashboard**, SE = the
+  employee who held the meeting, stage from `customer.stage` (else New Lead). Not created when the mobile is
+  invalid or belongs to a deleted lead.
+- **Activity:** a `meeting` activity (type, date and time, length, purpose, clients / guests, note) by the
+  employee, and Last activity moves to the meeting time. A changed meeting updates the same activity; a
+  deleted one removes it.
+- **Stage:** `hp` High Potential, `p` Potential, `fup` Follow Up, `ni` Not Interested, `nr` Not
+  Received, with a Stage journey entry (reason Call Dashboard). Not for cancelled meetings, and not when the
+  lead's stage changed after the meeting's `updated_at`.
+- **Never changed:** other lead fields; junk, sold and deleted leads (the meeting is only linked); team,
+  MG and fair meetings.
 
 ## Response
 
@@ -109,6 +126,8 @@ Content-Type: application/json
   "created": 100,
   "updated": 17,
   "skipped": 2,
+  "leads_created": 9,
+  "leads_updated": 40,
   "errors": [{ "external_id": "4512", "error": "job_id not found" }]
 }
 ```

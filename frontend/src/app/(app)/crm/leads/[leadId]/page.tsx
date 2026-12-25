@@ -62,6 +62,7 @@ const REASON_LABELS: Record<string, string> = {
   conversion: "Conversion",
   junk: "Moved to junk",
   restore: "Restored",
+  call_dashboard: "Call Dashboard",
 };
 
 const REASON_TONES: Record<string, "info" | "accent" | "neutral" | "success" | "danger" | "warning"> = {
@@ -71,6 +72,7 @@ const REASON_TONES: Record<string, "info" | "accent" | "neutral" | "success" | "
   conversion: "success",
   junk: "danger",
   restore: "warning",
+  call_dashboard: "info",
 };
 
 export default function LeadDetailPage() {

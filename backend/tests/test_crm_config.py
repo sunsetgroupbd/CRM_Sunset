@@ -103,7 +103,7 @@ def test_communication_statuses_have_exactly_five_default_mappings(client):
 def test_masters_roles_groups_sequences_and_templates(client, db):
     headers = _admin(client)
     assert [row["name"] for row in _items(client, headers, "lead-sources")] == [
-        "Facebook", "Lead Fair", "Personal", "Walk-in", "Phone Call", "Website", "Referral",
+        "Facebook", "Lead Fair", "Personal", "Walk-in", "Phone Call", "Website", "Referral", "Call Dashboard",
     ]
     assert {row["name"] for row in _items(client, headers, "lead-categories")} == {"Hot", "Warm", "Cold"}
     assert {row["name"] for row in _items(client, headers, "visit-places")} == {

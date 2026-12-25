@@ -54,7 +54,9 @@ def test_sync_upserts_and_never_duplicates(client, db):
     se, job = _employee(db)
 
     first = _sync(client, headers, _meeting(job_id=job))
-    assert first == {"received": 1, "created": 1, "updated": 0, "skipped": 0, "errors": []}
+    assert first == {
+        "received": 1, "created": 1, "updated": 0, "skipped": 0, "leads_created": 1, "leads_updated": 0, "errors": [],
+    }
 
     # The same meeting again (retry): skipped, no duplicate.
     again = _sync(client, headers, _meeting(job_id=job))
@@ -117,7 +119,7 @@ def test_lead_matching_order_and_fair_link(client, db):
         _meeting("a", job_id=job, customer=customer(crm_lead_id=by_id["id"], lead_code=by_code["lead_code"], mobile="01711111111")),
         _meeting("b", job_id=job, customer=customer(lead_code=by_code["lead_code"].lower(), mobile="01711111111")),
         _meeting("c", job_id=job, customer=customer(mobile="+8801711111111")),
-        _meeting("d", job_id=job, customer=customer(mobile="01799999999")),
+        _meeting("d", job_id=job, type="team", customer=customer(mobile="01799999999")),
         _meeting("e", job_id=job, type="fair", customer=None, fair_crm_id=fair.id),
         _meeting("f", job_id=job, type="fair", customer=None, fair_crm_id="not-a-campaign"),
     )
@@ -125,7 +127,7 @@ def test_lead_matching_order_and_fair_link(client, db):
     assert rows["a"].lead_id == by_id["id"]
     assert rows["b"].lead_id == by_code["id"]
     assert rows["c"].lead_id == by_mobile["id"]
-    assert rows["d"].lead_id is None  # saved without a lead, not rejected
+    assert rows["d"].lead_id is None  # team meetings never make leads; saved without one
     assert rows["e"].campaign_id == fair.id
     assert rows["f"].campaign_id is None
 

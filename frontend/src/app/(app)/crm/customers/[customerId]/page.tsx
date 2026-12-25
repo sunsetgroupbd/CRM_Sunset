@@ -22,6 +22,7 @@ const REASON_LABELS: Record<string, string> = {
   conversion: "Conversion",
   junk: "Moved to junk",
   restore: "Restored",
+  call_dashboard: "Call Dashboard",
 };
 
 export default function CustomerDetailPage() {

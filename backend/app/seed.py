@@ -235,7 +235,7 @@ CRM_MASTERS = [
     (
         "lead_sources",
         CrmLeadSource,
-        ["Facebook", "Lead Fair", "Personal", "Walk-in", "Phone Call", "Website", "Referral"],
+        ["Facebook", "Lead Fair", "Personal", "Walk-in", "Phone Call", "Website", "Referral", "Call Dashboard"],
     ),
     (
         "areas",

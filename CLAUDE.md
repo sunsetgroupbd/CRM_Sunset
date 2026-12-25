@@ -100,6 +100,9 @@ it deletes the database volume.
   The CRM also pulls from the Dashboard (`GET CALL_DASHBOARD_MEETINGS_URL`, `X-API-Key` =
   `CALL_DASHBOARD_API_KEY`) every `CALL_DASHBOARD_FETCH_MINUTES` and on the Refresh button
   (`app/services/meeting_fetch.py`); empty key = off. Never commit the key.
+  Indoor/outdoor meetings are written onto leads (`app/services/meeting_leads.py`): unknown customers become
+  leads (source Call Dashboard, SE = the meeting's employee), a `meeting` activity is added or updated, and the
+  customer stage moves the lead stage (not for cancelled meetings, junk/sold/deleted leads, or a newer CRM change).
 - **Lead import:** the file name can carry the owner and category, `JobID_Category.csv` (e.g. `20260001_Hot.csv`).
   The Job ID matches case-insensitively and every lead goes to that user. Any word after it that matches an active
   lead category (ignoring case, spaces and hyphens) is the category. Precedence: a Category column per row, then the

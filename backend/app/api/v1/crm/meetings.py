@@ -8,6 +8,7 @@
   when you lead an active team, meetings with leads you can see, or all with View All.
 """
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
@@ -24,8 +25,10 @@ from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.permissions import can_view_all
 from app.models import CrmCampaign, CrmLead, CrmMeeting, Employee, User
+from app.services.meeting_leads import MeetingLeads
 
 router = APIRouter()
+log = logging.getLogger("app.meetings")
 GROUP = "crm"
 MAX_BATCH = 200
 DHAKA = timezone(timedelta(hours=6))
@@ -212,7 +215,10 @@ def sync_meetings(
     if result["created"] or result["updated"]:
         record_audit(
             db, actor.id, "meeting_sync", "crm_meeting", None,
-            new_values={**{k: result[k] for k in ("received", "created", "updated", "skipped")}, "errors": len(result["errors"])},
+            new_values={
+                **{k: result[k] for k in ("received", "created", "updated", "skipped", "leads_created", "leads_updated")},
+                "errors": len(result["errors"]),
+            },
             request=request,
         )
     db.commit()
@@ -222,7 +228,8 @@ def sync_meetings(
 def upsert_meetings(db: Session, raws: list[Any], actor_id: str | None) -> dict[str, Any]:
     """Save Dashboard meetings (pushed or pulled). Flushes but does not commit."""
     resolver = _Resolver(db)
-    counts = {"created": 0, "updated": 0, "skipped": 0}
+    leads = MeetingLeads(db)
+    counts = {"created": 0, "updated": 0, "skipped": 0, "leads_created": 0, "leads_updated": 0}
     errors: list[dict[str, Any]] = []
 
     for raw in raws:
@@ -248,19 +255,26 @@ def upsert_meetings(db: Session, raws: list[Any], actor_id: str | None) -> dict[
         try:
             with db.begin_nested():
                 lead = resolver.lead(item.customer)
+                new_lead = leads.create_lead(item, user) if lead is None else None
+                lead = lead or new_lead
                 campaign_id = resolver.campaign_id(item.fair_crm_id)
+                created = row is None
                 if row is None:
                     row = CrmMeeting(external_id=item.external_id, synced_by=actor_id)
-                    _apply(row, item, user, lead, campaign_id)
                     db.add(row)
-                    db.flush()
-                    counts["created"] += 1
-                else:
-                    _apply(row, item, user, lead, campaign_id)
-                    row.synced_by = actor_id
-                    db.flush()
-                    counts["updated"] += 1
+                _apply(row, item, user, lead, campaign_id)
+                row.synced_by = actor_id
+                db.flush()
+                lead_changed = leads.sync(row, item, user, lead)
+                db.flush()
+            counts["created" if created else "updated"] += 1
+            if new_lead is not None:
+                counts["leads_created"] += 1
+            elif lead_changed:
+                counts["leads_updated"] += 1
         except Exception:  # one broken row must not lose the rest of the batch
+            log.exception("Meeting %s could not be saved", item.external_id)
+            leads.forget()  # the savepoint may have dropped a lead source made for this row
             errors.append({"external_id": item.external_id, "error": "could not be saved"})
 
     return {"received": len(raws), **counts, "errors": errors}

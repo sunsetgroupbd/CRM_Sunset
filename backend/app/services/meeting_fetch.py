@@ -237,10 +237,11 @@ def fetch_meetings(db: Session, *, trigger: str, actor_id: str | None = None) ->
             log.warning("Meeting fetch failed: %s", exc)
             return status(db)
 
-        totals: dict[str, Any] = {"received": 0, "created": 0, "updated": 0, "skipped": 0, "errors": []}
+        keys = ("received", "created", "updated", "skipped", "leads_created", "leads_updated")
+        totals: dict[str, Any] = {**dict.fromkeys(keys, 0), "errors": []}
         for start in range(0, len(raws), BATCH):
             part = upsert_meetings(db, raws[start:start + BATCH], actor_id)
-            for key in ("received", "created", "updated", "skipped"):
+            for key in keys:
                 totals[key] += part[key]
             totals["errors"].extend(part["errors"])
         errors = totals["errors"]
@@ -253,7 +254,7 @@ def fetch_meetings(db: Session, *, trigger: str, actor_id: str | None = None) ->
         if totals["created"] or totals["updated"]:
             record_audit(
                 db, actor_id, "meeting_fetch", "crm_meeting", None,
-                new_values={k: totals[k] for k in ("received", "created", "updated", "skipped", "error_count")} | {"trigger": trigger},
+                new_values={k: totals[k] for k in (*keys, "error_count")} | {"trigger": trigger},
             )
         db.commit()
         return status(db)

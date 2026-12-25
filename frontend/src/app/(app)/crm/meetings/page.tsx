@@ -70,6 +70,8 @@ function FetchStatusLine({ status }: { status: CrmMeetingFetchStatus }) {
     <p className="mb-3 text-sm text-muted">
       {lastSuccess ? `Fetched from the Call Dashboard ${lastSuccess}` : "Waiting for the first fetch from the Call Dashboard"}
       {result && (result.created || result.updated) ? ` · ${result.created} new, ${result.updated} updated` : ""}
+      {result?.leads_created ? ` · ${result.leads_created} new leads` : ""}
+      {result?.leads_updated ? ` · ${result.leads_updated} leads updated` : ""}
       {result?.error_count ? ` · ${result.error_count} not saved` : ""}
       {` · every ${status.interval_minutes} min`}
     </p>

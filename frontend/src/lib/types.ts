@@ -627,7 +627,15 @@ export interface CrmMeetingFetchStatus {
   last_attempt_at: string | null;
   last_success_at: string | null;
   error: string | null;
-  result: { received: number; created: number; updated: number; skipped: number; error_count?: number } | null;
+  result: {
+    received: number;
+    created: number;
+    updated: number;
+    skipped: number;
+    leads_created?: number;
+    leads_updated?: number;
+    error_count?: number;
+  } | null;
 }
 
 export interface CrmMeetingsPage extends Page<CrmMeeting> {
