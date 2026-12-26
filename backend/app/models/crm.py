@@ -521,6 +521,51 @@ class CrmMeeting(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, onupdate=now_utc, nullable=False)
 
 
+class CrmSalesActivity(Base):
+    """Sales activity pulled from the Sunset Call Dashboard.
+
+    ``kind`` is ``exchange`` (a lead moved from one employee to another) or ``dial`` (a dial on a
+    New Assignment lead). One row per Dashboard row, upserted by (kind, external_id). The
+    Dashboard's own row is kept in ``raw`` so the fields can be re-read without fetching again.
+    ``happened_at`` and ``source_updated_at`` are UTC.
+    """
+
+    __tablename__ = "crm_sales_activities"
+    __table_args__ = (
+        UniqueConstraint("kind", "external_id", name="uq_crm_sales_activities_kind_external"),
+        Index("ix_crm_sales_activities_kind_time", "kind", "happened_at"),
+        Index("ix_crm_sales_activities_user_id", "user_id"),
+        Index("ix_crm_sales_activities_from_user_id", "from_user_id"),
+        Index("ix_crm_sales_activities_lead_id", "lead_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    lead_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("crm_leads.id", ondelete="SET NULL"))
+    lead_code: Mapped[str | None] = mapped_column(String(40))
+    customer_name: Mapped[str | None] = mapped_column(String(150))
+    customer_mobile: Mapped[str | None] = mapped_column(String(20))
+    # The caller (dial) or the employee who received the lead (exchange).
+    user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
+    job_id: Mapped[str | None] = mapped_column(String(30))
+    employee_name: Mapped[str | None] = mapped_column(String(150))
+    # Exchange only: the employee the lead moved away from.
+    from_user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
+    from_job_id: Mapped[str | None] = mapped_column(String(30))
+    from_name: Mapped[str | None] = mapped_column(String(150))
+    happened_at: Mapped[datetime | None] = mapped_column(DateTime)
+    duration_sec: Mapped[int | None] = mapped_column(Integer)
+    result: Mapped[str | None] = mapped_column(String(60))
+    connected: Mapped[bool | None] = mapped_column(Boolean)
+    note: Mapped[str | None] = mapped_column(Text)
+    raw: Mapped[dict | None] = mapped_column(JSON)
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    source_updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, onupdate=now_utc, nullable=False)
+
+
 class CrmSetting(Base):
     __tablename__ = "crm_settings"
 

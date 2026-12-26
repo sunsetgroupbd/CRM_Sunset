@@ -103,6 +103,10 @@ it deletes the database volume.
   Indoor/outdoor meetings are written onto leads (`app/services/meeting_leads.py`): unknown customers become
   leads (source Call Dashboard, SE = the meeting's employee), a `meeting` activity is added or updated, and the
   customer stage moves the lead stage (not for cancelled meetings, junk/sold/deleted leads, or a newer CRM change).
+- **Sales Activity (Manage, above Junk Leads):** lead dials and lead exchanges pulled from the Dashboard's
+  `lead-dials` / `lead-exchanges` (same key, same timer as meetings). Row fields are still guessed
+  (`FIELDS` in `app/services/sales_activity_fetch.py`); rows keep `raw`, so fix `FIELDS` then `reparse_all`.
+  Doc: `docs/sales-activity-api.md`. The Dashboard's `junk-leads` feed is not used (the CRM has Junk Leads).
 - **Lead import:** the file name can carry the owner and category, `JobID_Category.csv` (e.g. `20260001_Hot.csv`).
   The Job ID matches case-insensitively and every lead goes to that user. Any word after it that matches an active
   lead category (ignoring case, spaces and hyphens) is the category. Precedence: a Category column per row, then the

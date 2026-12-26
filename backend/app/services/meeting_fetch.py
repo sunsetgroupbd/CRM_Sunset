@@ -99,7 +99,7 @@ def _extract(body: Any) -> tuple[list[Any], Any]:
                 for inner in LIST_KEYS:
                     if isinstance(value.get(inner), list):
                         return value[inner], {**body, **value}
-    raise FetchError("The Call Dashboard sent a response without a list of meetings.")
+    raise FetchError("The Call Dashboard sent a response without a list.")
 
 
 def _next_request(body: Any, url: str, params: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
@@ -153,8 +153,15 @@ def _error_detail(response: httpx.Response) -> str:
     return f": {detail.strip().rstrip('.')}" if isinstance(detail, str) and detail.strip() else ""
 
 
-def _download(since: datetime | None, windows: list[tuple[date, date]]) -> tuple[list[Any], datetime | None]:
-    base_url = settings.call_dashboard_meetings_url
+def integrations_url(endpoint: str) -> str:
+    """Another Dashboard integration endpoint next to the meetings one (e.g. ``lead-dials``)."""
+    return settings.call_dashboard_meetings_url.rstrip("/").rsplit("/", 1)[0] + "/" + endpoint
+
+
+def _download(
+    since: datetime | None, windows: list[tuple[date, date]], url: str | None = None
+) -> tuple[list[Any], datetime | None]:
+    base_url = url or settings.call_dashboard_meetings_url
     headers = {"X-API-Key": (settings.call_dashboard_api_key or "").strip(), "Accept": "application/json"}
     base: dict[str, Any] = {"page_size": PAGE_SIZE}
     if since is not None:
@@ -267,8 +274,12 @@ def fetch_meetings(db: Session, *, trigger: str, actor_id: str | None = None) ->
 
 
 def _scheduled_run() -> None:
+    from app.services import sales_activity_fetch
+
     with SessionLocal() as db:
         fetch_meetings(db, trigger="schedule")
+    with SessionLocal() as db:
+        sales_activity_fetch.fetch_activity(db, trigger="schedule")
 
 
 async def run_schedule() -> None:

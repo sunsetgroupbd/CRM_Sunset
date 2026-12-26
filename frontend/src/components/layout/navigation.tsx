@@ -1,4 +1,5 @@
 import {
+  Activity,
   BarChart3,
   CalendarCheck,
   ArrowLeftRight,
@@ -42,6 +43,7 @@ export const mainNav: NavItem[] = [
   { label: "Import", href: "/crm/imports", icon: Upload, group: "crm_import", section: "Marketing" },
   { label: "Reports", href: "/crm/reports", icon: BarChart3, group: "crm_reports", section: "Manage" },
   { label: "Transfers", href: "/crm/transfers", icon: ArrowLeftRight, group: "crm", section: "Manage" },
+  { label: "Sales Activity", href: "/crm/sales-activity", icon: Activity, group: "crm", section: "Manage" },
   { label: "Junk Leads", href: "/crm/junk", icon: Trash2, group: "crm", section: "Manage" },
   { label: "Settings", href: "/settings", icon: Settings, settings: true, section: "Manage", match: ["/crm/settings"] },
 ];

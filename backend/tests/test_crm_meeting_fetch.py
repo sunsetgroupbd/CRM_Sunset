@@ -155,4 +155,4 @@ def test_fetch_reports_errors(client, db, dashboard):
 
     dashboard["handler"] = lambda request: httpx.Response(200, json={"hello": "world"})
     meeting_fetch.fetch_meetings(db, trigger="schedule")
-    assert "without a list of meetings" in meeting_fetch.status(db)["error"]
+    assert "without a list" in meeting_fetch.status(db)["error"]
