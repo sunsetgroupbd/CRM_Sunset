@@ -112,6 +112,8 @@ it deletes the database volume.
   people, yearly targets, call heatmap, meetings and demand, plus plain-sentence insights (`_insights`). Lead numbers
   use the lead scope; calls / visits / meetings use self + led team (everyone with CRM View All). Filters: period,
   team, person. Page: `frontend/src/app/(app)/crm/analytics/page.tsx` (charts in `components/ui/Charts.tsx`).
+- **Auto-assign:** runs only when a Facebook inbox row is converted (off by default; empty eligible list = nobody).
+  Performance score or, with workload auto-assign on, fewest upcoming follow-ups. Full rules: `docs/auto-assign.md`.
 - **Lead import:** the file name can carry the owner and category, `JobID_Category.csv` (e.g. `20260001_Hot.csv`).
   The Job ID matches case-insensitively and every lead goes to that user. Any word after it that matches an active
   lead category (ignoring case, spaces and hyphens) is the category. Precedence: a Category column per row, then the
