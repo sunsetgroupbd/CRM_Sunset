@@ -242,7 +242,17 @@ function SalesActivityView() {
           customer,
           { key: "from", header: "From", render: (row) => <Person name={row.from_name} jobId={row.from_job_id} /> },
           { key: "to", header: "To", render: (row) => <Person name={row.employee_name} jobId={row.job_id} /> },
-          { key: "type", header: "Type", render: (row) => <span className="text-sm">{row.result ? titleCase(row.result) : "—"}</span> },
+          {
+            key: "type",
+            header: "Type",
+            render: (row) => (
+              <span className="text-sm">
+                {row.result ? titleCase(row.result) : "—"}
+                {/* Dashboard: "team" = not dialed in time (14 h for the first holder, 24 h after a move). */}
+                {row.result?.toLowerCase() === "team" && <span className="block text-xs text-muted">Not dialed in time</span>}
+              </span>
+            ),
+          },
           byAdmin,
           note,
         ];

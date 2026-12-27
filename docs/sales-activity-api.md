@@ -7,7 +7,7 @@ The CRM pulls two read-only feeds from the Sunset Call Dashboard and shows them 
 
 ```
 GET https://callapi.sunsetgroupbd.com/api/v1/integrations/lead-exchanges   every time a lead moved between employees
-GET https://callapi.sunsetgroupbd.com/api/v1/integrations/lead-dials       every dial on a New Assignment lead
+GET https://callapi.sunsetgroupbd.com/api/v1/integrations/lead-dials       every dial on a lead from the CRM (also after it left New Assignment)
 GET https://callapi.sunsetgroupbd.com/api/v1/integrations/junk-leads       leads marked junk, waiting or given out
 X-API-Key: <CALL_DASHBOARD_API_KEY>
 ```
@@ -26,6 +26,9 @@ Real exchange row (Dec 2026):
 {"id": 1, "crm_lead_id": "124f...", "crm_lead_code": "L000097", "kind": "team",
  "from_job_id": "20240057", "to_job_id": "20240064", "by_admin_job_id": null, "at": "2026-12-26T19:48:44+00:00"}
 ```
+
+Exchange `kind` `team`: the lead moved because it was not dialed in time (14 hours for the first holder,
+24 hours after a move).
 
 Dial and junk rows have not been seen yet. Each field is read from the first of several likely names
 (`FIELDS` in `sales_activity_fetch.py`), for example:

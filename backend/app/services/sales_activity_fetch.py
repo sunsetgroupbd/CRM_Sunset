@@ -3,7 +3,7 @@
 Two read-only feeds next to the meetings one (same base URL and ``X-API-Key``):
 
 * ``GET .../lead-exchanges``: every time a lead moved from one employee to another;
-* ``GET .../lead-dials``: every dial on a New Assignment lead;
+* ``GET .../lead-dials``: every dial on a lead from the CRM (also after it left New Assignment);
 * ``GET .../junk-leads``: leads marked junk, waiting or given out.
 
 Real exchange row (Dec 2026): ``{"id", "crm_lead_id", "crm_lead_code", "kind": "team",

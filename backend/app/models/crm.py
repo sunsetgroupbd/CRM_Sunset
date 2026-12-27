@@ -525,7 +525,7 @@ class CrmSalesActivity(Base):
     """Sales activity pulled from the Sunset Call Dashboard.
 
     ``kind`` is ``exchange`` (a lead moved from one employee to another), ``dial`` (a dial on a
-    New Assignment lead) or ``junk`` (a junk lead, waiting or given out). One row per Dashboard row, upserted by (kind, external_id). The
+    lead from the CRM, also after it left New Assignment) or ``junk`` (a junk lead, waiting or given out). One row per Dashboard row, upserted by (kind, external_id). The
     Dashboard's own row is kept in ``raw`` so the fields can be re-read without fetching again.
     ``happened_at`` and ``source_updated_at`` are UTC.
     """
