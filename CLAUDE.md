@@ -107,6 +107,11 @@ it deletes the database volume.
   Dashboard's `lead-dials` / `lead-exchanges` / `junk-leads` (same key, same timer as meetings). Exchange fields are
   confirmed; dial and junk fields are still guessed (`FIELDS` in `app/services/sales_activity_fetch.py`). Rows keep
   `raw`, so fix `FIELDS` then `reparse_all`. Doc: `docs/sales-activity-api.md`.
+- **Analytics (Manage, after Reports; `crm_reports` view):** `GET /crm/analytics` (`app/api/v1/crm/analytics.py`)
+  returns KPIs vs the previous equal period, trend, sources, pipeline health, speed to first touch, visit effect,
+  people, yearly targets, call heatmap, meetings and demand, plus plain-sentence insights (`_insights`). Lead numbers
+  use the lead scope; calls / visits / meetings use self + led team (everyone with CRM View All). Filters: period,
+  team, person. Page: `frontend/src/app/(app)/crm/analytics/page.tsx` (charts in `components/ui/Charts.tsx`).
 - **Lead import:** the file name can carry the owner and category, `JobID_Category.csv` (e.g. `20260001_Hot.csv`).
   The Job ID matches case-insensitively and every lead goes to that user. Any word after it that matches an active
   lead category (ignoring case, spaces and hyphens) is the category. Precedence: a Category column per row, then the

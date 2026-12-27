@@ -638,6 +638,88 @@ export interface CrmMeetingFetchStatus {
   } | null;
 }
 
+/** GET /crm/analytics */
+export interface CrmAnalyticsKpis {
+  new_leads: number;
+  junk: number;
+  sold: number;
+  sales_value: number;
+  conversion_pct: number | null;
+  avg_days_to_sale: number | null;
+  median_response_hours: number | null;
+  touched_pct: number | null;
+  calls: number;
+  connect_pct: number | null;
+  visits_done: number;
+}
+
+export interface CrmAnalyticsCount {
+  label: string;
+  value: number;
+}
+
+export interface CrmAnalyticsPerson {
+  user_id: string;
+  name: string;
+  leads: number;
+  sold: number;
+  sales_value: number;
+  calls: number;
+  visits: number;
+  meetings: number;
+  conversion_pct: number | null;
+  connect_pct: number | null;
+  median_response_hours: number | null;
+}
+
+export interface CrmAnalytics {
+  range: { from: string; to: string; days: number };
+  previous: { from: string; to: string };
+  scope: { code: string; label: string };
+  teams: { id: string; name: string }[];
+  kpis: CrmAnalyticsKpis;
+  previous_kpis: CrmAnalyticsKpis;
+  trend: { unit: "day" | "week" | "month"; labels: string[]; leads: number[]; sold: number[]; sales_value: number[]; calls: number[] };
+  sources: {
+    source: string;
+    leads: number;
+    junk: number;
+    sold: number;
+    value: number;
+    conversion_pct: number | null;
+    junk_pct: number | null;
+    share_pct: number | null;
+  }[];
+  pipeline: {
+    open: number;
+    weighted: number;
+    overdue: number;
+    stale: number;
+    stage_mix: (CrmAnalyticsCount & { probability: number })[];
+    age: CrmAnalyticsCount[];
+    idle: CrmAnalyticsCount[];
+    stage_moves: CrmAnalyticsCount[];
+  };
+  people: CrmAnalyticsPerson[];
+  targets: {
+    year: number;
+    year_elapsed_pct: number | null;
+    rows: { user_id: string; name: string; target: number; achieved: number; collection: number; achieved_pct: number | null }[];
+  };
+  speed: { median_hours: number | null; buckets: CrmAnalyticsCount[] };
+  visit_effect: { with_visit: number; with_visit_pct: number | null; without_visit: number; without_visit_pct: number | null };
+  activity: {
+    heatmap: { days: string[]; counts: number[][]; connected: number[][] };
+    hours: { hour: number; calls: number; connect_pct: number | null }[];
+    visit_status: CrmAnalyticsCount[];
+    meeting_types: CrmAnalyticsCount[];
+    meeting_status: CrmAnalyticsCount[];
+    leads_by_weekday: CrmAnalyticsCount[];
+  };
+  demand: Record<"areas" | "projects" | "categories" | "professions" | "junk_reasons", CrmAnalyticsCount[]>;
+  insights: { tone: "good" | "bad" | "info"; text: string }[];
+}
+
 /** Lead exchanges and dials from the Call Dashboard (GET /crm/sales-activity). */
 export interface CrmSalesActivity {
   id: string;
