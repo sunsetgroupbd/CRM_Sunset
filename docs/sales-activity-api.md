@@ -8,6 +8,7 @@ The CRM pulls two read-only feeds from the Sunset Call Dashboard and shows them 
 ```
 GET https://callapi.sunsetgroupbd.com/api/v1/integrations/lead-exchanges   every time a lead moved between employees
 GET https://callapi.sunsetgroupbd.com/api/v1/integrations/lead-dials       every dial on a New Assignment lead
+GET https://callapi.sunsetgroupbd.com/api/v1/integrations/junk-leads       leads marked junk, waiting or given out
 X-API-Key: <CALL_DASHBOARD_API_KEY>
 ```
 
@@ -19,8 +20,15 @@ X-API-Key: <CALL_DASHBOARD_API_KEY>
 
 ## Fields
 
-The Dashboard has not published the row fields yet. Each field is read from the first of several likely
-names (`FIELDS` in `sales_activity_fetch.py`), for example:
+Real exchange row (Dec 2026):
+
+```json
+{"id": 1, "crm_lead_id": "124f...", "crm_lead_code": "L000097", "kind": "team",
+ "from_job_id": "20240057", "to_job_id": "20240064", "by_admin_job_id": null, "at": "2026-12-26T19:48:44+00:00"}
+```
+
+Dial and junk rows have not been seen yet. Each field is read from the first of several likely names
+(`FIELDS` in `sales_activity_fetch.py`), for example:
 
 | CRM field | Names tried |
 | --- | --- |
@@ -31,6 +39,8 @@ names (`FIELDS` in `sales_activity_fetch.py`), for example:
 | time | `exchanged_at` / `dialed_at`, `called_at`, ..., `created_at` |
 | dial result | `connected` (true/false), else `result` / `status` words, else duration > 0 |
 | duration | `duration_sec`, `duration` (seconds or `mm:ss`) |
+| by admin | `by_admin_job_id`, `given_by_job_id`, ... |
+| junk status / holder | `status` (waiting / given); holder `holder_job_id`, `to_job_id`, ...; marked by `from_job_id`, `junked_by_job_id` |
 | reason / note | `reason`, `note`, `remarks` |
 
 Every row is also stored whole in `raw`. After changing `FIELDS`, re-read stored rows without fetching:
@@ -48,7 +58,7 @@ docker compose exec backend python -c "from app.core.database import SessionLoca
 
 ## CRM endpoints
 
-- `GET /api/v1/crm/sales-activity?kind=dial|exchange` with `date_from`, `date_to`, `job_id`,
+- `GET /api/v1/crm/sales-activity?kind=dial|exchange|junk` with `date_from`, `date_to`, `job_id`,
   `connected` (dials), `search`, `page`, `page_size`. Returns items plus
   `summary` (`total`, `connected`, `not_connected`).
 - `GET /api/v1/crm/sales-activity/fetch-status`; `POST /api/v1/crm/sales-activity/fetch` (fetch now).

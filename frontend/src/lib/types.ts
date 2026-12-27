@@ -641,7 +641,7 @@ export interface CrmMeetingFetchStatus {
 /** Lead exchanges and dials from the Call Dashboard (GET /crm/sales-activity). */
 export interface CrmSalesActivity {
   id: string;
-  kind: "exchange" | "dial";
+  kind: "exchange" | "dial" | "junk";
   external_id: string;
   happened_at: string | null;
   lead_id: string | null;
@@ -654,6 +654,9 @@ export interface CrmSalesActivity {
   from_user_id: string | null;
   from_job_id: string | null;
   from_name: string | null;
+  by_user_id: string | null;
+  by_job_id: string | null;
+  by_name: string | null;
   duration_sec: number | null;
   result: string | null;
   connected: boolean | null;
@@ -674,7 +677,7 @@ export interface CrmSalesActivityFetchStatus {
   last_attempt_at: string | null;
   last_success_at: string | null;
   error: string | null;
-  result: { exchange?: SalesActivityCounts; dial?: SalesActivityCounts } | null;
+  result: { exchange?: SalesActivityCounts; dial?: SalesActivityCounts; junk?: SalesActivityCounts } | null;
 }
 
 export interface CrmMeetingsPage extends Page<CrmMeeting> {

@@ -1,4 +1,4 @@
-"""Sales activity from the Sunset Call Dashboard: lead exchanges and lead dials.
+"""Sales activity from the Sunset Call Dashboard: lead exchanges, lead dials and junk leads.
 
 * ``GET /crm/sales-activity?kind=exchange|dial``: the list, scoped like leads: your own rows
   (you dialled, received or gave the lead), your team's when you lead an active team, rows on
@@ -25,7 +25,7 @@ from app.models import CrmLead, CrmSalesActivity, User
 
 router = APIRouter()
 GROUP = "crm"
-Kind = Literal["exchange", "dial"]
+Kind = Literal["exchange", "dial", "junk"]
 
 
 def activity_scope(stmt: Any, db: Session, user: User) -> Any:
@@ -36,6 +36,7 @@ def activity_scope(stmt: Any, db: Session, user: User) -> Any:
         or_(
             CrmSalesActivity.user_id.in_(people),
             CrmSalesActivity.from_user_id.in_(people),
+            CrmSalesActivity.by_user_id.in_(people),
             CrmSalesActivity.lead_id.in_(scoped_lead_ids(db, user)),
         )
     )
@@ -57,6 +58,9 @@ def _payload(row: CrmSalesActivity, lead: CrmLead | None, names: dict[str, str])
         "from_user_id": row.from_user_id,
         "from_job_id": row.from_job_id,
         "from_name": names.get(row.from_user_id or "") or row.from_name,
+        "by_user_id": row.by_user_id,
+        "by_job_id": row.by_job_id,
+        "by_name": names.get(row.by_user_id or "") or row.by_name,
         "duration_sec": row.duration_sec,
         "result": row.result,
         "connected": row.connected,
@@ -109,7 +113,13 @@ def list_sales_activity(
             stmt = stmt.where(CrmSalesActivity.happened_at < end)
     if job_id and job_id.strip():
         code = job_id.strip().upper()
-        stmt = stmt.where(or_(func.upper(CrmSalesActivity.job_id) == code, func.upper(CrmSalesActivity.from_job_id) == code))
+        stmt = stmt.where(
+            or_(
+                func.upper(CrmSalesActivity.job_id) == code,
+                func.upper(CrmSalesActivity.from_job_id) == code,
+                func.upper(CrmSalesActivity.by_job_id) == code,
+            )
+        )
     if search and search.strip():
         term = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -121,6 +131,7 @@ def list_sales_activity(
                 CrmSalesActivity.from_name.ilike(term),
                 CrmSalesActivity.job_id.ilike(term),
                 CrmSalesActivity.from_job_id.ilike(term),
+                CrmSalesActivity.by_name.ilike(term),
             )
         )
 
@@ -146,7 +157,7 @@ def list_sales_activity(
     )
     lead_ids = {row.lead_id for row in rows if row.lead_id}
     leads = {lead.id: lead for lead in db.scalars(select(CrmLead).where(CrmLead.id.in_(lead_ids))).all()} if lead_ids else {}
-    user_ids = {uid for row in rows for uid in (row.user_id, row.from_user_id) if uid}
+    user_ids = {uid for row in rows for uid in (row.user_id, row.from_user_id, row.by_user_id) if uid}
     names = dict(db.execute(select(User.id, User.name).where(User.id.in_(user_ids))).all()) if user_ids else {}
     items = [_payload(row, leads.get(row.lead_id or ""), names) for row in rows]
     return {**page_dict(items, total, page, page_size), "summary": summary}

@@ -19,11 +19,14 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatNumber, formatUtcDateTime, titleCase } from "@/lib/format";
 import type { CrmSalesActivity, CrmSalesActivityFetchStatus, CrmSalesActivityPage } from "@/lib/types";
 
-type Kind = "dial" | "exchange";
+type Kind = "dial" | "exchange" | "junk";
 const TABS: { key: Kind; label: string }[] = [
   { key: "dial", label: "Lead Dials" },
   { key: "exchange", label: "Lead Exchanges" },
+  { key: "junk", label: "Junk Leads" },
 ];
+const KIND_WORDS: Record<Kind, string> = { dial: "dials", exchange: "exchanges", junk: "junk leads" };
+const JUNK_TONES: Record<string, "warning" | "success" | "neutral"> = { waiting: "warning", given: "success" };
 
 type Filters = { job_id: string; date_from: string; date_to: string; connected: string };
 const emptyFilters: Filters = { job_id: "", date_from: "", date_to: "", connected: "" };
@@ -83,11 +86,11 @@ function FetchStatusLine({ status }: { status: CrmSalesActivityFetchStatus }) {
       </div>
     );
   }
-  const parts = (["dial", "exchange"] as const)
+  const parts = (["dial", "exchange", "junk"] as const)
     .map((kind) => {
       const counts = status.result?.[kind];
       const added = counts ? counts.created + counts.updated : 0;
-      return added ? `${added} ${kind === "dial" ? "dials" : "exchanges"}` : "";
+      return added ? `${added} ${KIND_WORDS[kind]}` : "";
     })
     .filter(Boolean);
   return (
@@ -183,11 +186,32 @@ function SalesActivityView() {
   const customer: DataColumn<CrmSalesActivity> = { key: "customer", header: "Lead", render: (row) => <Customer row={row} /> };
   const note: DataColumn<CrmSalesActivity> = {
     key: "note",
-    header: kind === "exchange" ? "Reason" : "Note",
+    header: kind === "dial" ? "Note" : "Reason",
     render: (row) => <span className="block max-w-[18rem] text-sm text-muted">{row.note ?? "—"}</span>,
   };
+  const byAdmin: DataColumn<CrmSalesActivity> = {
+    key: "by",
+    header: "By admin",
+    render: (row) => <Person name={row.by_name} jobId={row.by_job_id} />,
+  };
+  const junkColumns: DataColumn<CrmSalesActivity>[] = [
+    when,
+    customer,
+    {
+      key: "status",
+      header: "Status",
+      render: (row) =>
+        row.result ? <StatusBadge tone={JUNK_TONES[row.result.toLowerCase()] ?? "neutral"}>{titleCase(row.result)}</StatusBadge> : <span className="text-sm">—</span>,
+    },
+    { key: "from", header: "Marked by", render: (row) => <Person name={row.from_name} jobId={row.from_job_id} /> },
+    { key: "holder", header: "Given to", render: (row) => <Person name={row.employee_name} jobId={row.job_id} /> },
+    byAdmin,
+    note,
+  ];
   const columns: DataColumn<CrmSalesActivity>[] =
-    kind === "dial"
+    kind === "junk"
+      ? junkColumns
+      : kind === "dial"
       ? [
           when,
           { key: "caller", header: "Caller", render: (row) => <Person name={row.employee_name} jobId={row.job_id} /> },
@@ -219,6 +243,7 @@ function SalesActivityView() {
           { key: "from", header: "From", render: (row) => <Person name={row.from_name} jobId={row.from_job_id} /> },
           { key: "to", header: "To", render: (row) => <Person name={row.employee_name} jobId={row.job_id} /> },
           { key: "type", header: "Type", render: (row) => <span className="text-sm">{row.result ? titleCase(row.result) : "—"}</span> },
+          byAdmin,
           note,
         ];
 
@@ -230,7 +255,7 @@ function SalesActivityView() {
           { key: "false", label: "Not connected", value: summary.not_connected },
         ]
       : summary
-        ? [{ key: "", label: "Exchanges", value: summary.total }]
+        ? [{ key: "", label: kind === "junk" ? "Junk leads" : "Exchanges", value: summary.total }]
         : [];
 
   return (
@@ -347,7 +372,7 @@ function SalesActivityView() {
           setPage(1);
         }}
         searchPlaceholder="Search lead, mobile, code or employee"
-        emptyTitle={kind === "dial" ? "No dials found" : "No lead exchanges found"}
+        emptyTitle={kind === "dial" ? "No dials found" : kind === "junk" ? "No junk leads found" : "No lead exchanges found"}
         minWidthClass="min-w-[900px]"
       />
 

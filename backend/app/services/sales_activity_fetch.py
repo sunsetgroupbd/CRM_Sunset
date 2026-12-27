@@ -3,7 +3,11 @@
 Two read-only feeds next to the meetings one (same base URL and ``X-API-Key``):
 
 * ``GET .../lead-exchanges``: every time a lead moved from one employee to another;
-* ``GET .../lead-dials``: every dial on a New Assignment lead.
+* ``GET .../lead-dials``: every dial on a New Assignment lead;
+* ``GET .../junk-leads``: leads marked junk, waiting or given out.
+
+Real exchange row (Dec 2026): ``{"id", "crm_lead_id", "crm_lead_code", "kind": "team",
+"from_job_id", "to_job_id", "by_admin_job_id", "at"}``. Dial and junk rows are not seen yet.
 
 Both take ``date_from`` / ``date_to`` (at most 366 days), ``updated_since``, ``page`` and
 ``page_size`` and answer ``{"items": [...], "total", "page", "page_size"}``.
@@ -38,14 +42,14 @@ from app.services.meeting_fetch import WINDOW_DAYS, FetchError, _parse_time, dat
 log = logging.getLogger("app.sales_activity_fetch")
 
 STATE_KEY = "sales_activity_fetch_state"
-ENDPOINTS = {"exchange": "lead-exchanges", "dial": "lead-dials"}
+ENDPOINTS = {"exchange": "lead-exchanges", "dial": "lead-dials", "junk": "junk-leads"}
 KINDS = tuple(ENDPOINTS)
 
 # Likely field names, first match wins. "a.b" reads a nested object.
 COMMON = {
     "external_id": ("external_id", "id", "uuid", "exchange_id", "dial_id", "call_id"),
     "crm_lead_id": ("crm_lead_id", "lead.crm_lead_id", "customer.crm_lead_id", "lead_id"),
-    "lead_code": ("lead_code", "lead.lead_code", "customer.lead_code"),
+    "lead_code": ("crm_lead_code", "lead_code", "lead.lead_code", "customer.lead_code"),
     "customer_name": ("customer_name", "lead_name", "name", "lead.name", "customer.name"),
     "customer_mobile": ("mobile", "customer_mobile", "lead_mobile", "phone", "number", "lead.mobile", "customer.mobile"),
     "note": ("note", "reason", "remarks", "comment"),
@@ -59,8 +63,21 @@ FIELDS: dict[str, dict[str, tuple[str, ...]]] = {
         "employee_name": ("to_name", "to_employee_name", "to.name", "to_employee.name", "receiver_name"),
         "from_job_id": ("from_job_id", "from_employee_id", "from.job_id", "from_employee.job_id", "old_job_id"),
         "from_name": ("from_name", "from_employee_name", "from.name", "from_employee.name"),
+        "by_job_id": ("by_admin_job_id", "by_job_id", "admin_job_id", "by.job_id"),
+        "by_name": ("by_admin_name", "by_name", "admin_name", "by.name"),
         "happened_at": ("exchanged_at", "moved_at", "transferred_at", "at", "time", "created_at"),
-        "result": ("type", "kind", "status", "exchange_type"),
+        "result": ("kind", "type", "status", "exchange_type"),
+    },
+    "junk": {
+        **COMMON,
+        "job_id": ("holder_job_id", "current_job_id", "to_job_id", "given_to_job_id", "assigned_job_id", "job_id"),
+        "employee_name": ("holder_name", "current_name", "to_name", "given_to_name", "assigned_name", "employee_name"),
+        "from_job_id": ("from_job_id", "junked_by_job_id", "marked_by_job_id", "owner_job_id", "previous_job_id"),
+        "from_name": ("from_name", "junked_by_name", "marked_by_name", "owner_name", "previous_name"),
+        "by_job_id": ("by_admin_job_id", "given_by_job_id", "by_job_id", "admin_job_id"),
+        "by_name": ("by_admin_name", "given_by_name", "by_name", "admin_name"),
+        "happened_at": ("junked_at", "marked_at", "at", "time", "created_at"),
+        "result": ("status", "state", "kind"),
     },
     "dial": {
         **COMMON,
@@ -195,6 +212,8 @@ def parse(kind: str, raw: dict) -> dict[str, Any]:
         "employee_name": _text(got.get("employee_name"), 150),
         "from_job_id": _text(got.get("from_job_id"), 30),
         "from_name": _text(got.get("from_name"), 150),
+        "by_job_id": _text(got.get("by_job_id"), 30),
+        "by_name": _text(got.get("by_name"), 150),
         "happened_at": happened,
         "duration_sec": duration,
         "result": result,
@@ -247,6 +266,7 @@ def _apply(row: CrmSalesActivity, data: dict[str, Any], raw: dict, lookup: _Look
     lead = lookup.lead(data)
     user = lookup.user(data["job_id"])
     source = lookup.user(data["from_job_id"])
+    admin = lookup.user(data["by_job_id"])
     row.lead_id = lead.id if lead else None
     row.lead_code = lead.lead_code if lead else data["lead_code"]
     row.customer_name = data["customer_name"] or (lead.name if lead else None)
@@ -258,6 +278,9 @@ def _apply(row: CrmSalesActivity, data: dict[str, Any], raw: dict, lookup: _Look
     row.from_user_id = source.id if source else None
     row.from_job_id = source.employee.employee_code if source and source.employee else data["from_job_id"]
     row.from_name = data["from_name"] or (source.name if source else None)
+    row.by_user_id = admin.id if admin else None
+    row.by_job_id = admin.employee.employee_code if admin and admin.employee else data["by_job_id"]
+    row.by_name = data["by_name"] or (admin.name if admin else None)
     row.happened_at = data["happened_at"]
     row.duration_sec = data["duration_sec"]
     row.result = data["result"]

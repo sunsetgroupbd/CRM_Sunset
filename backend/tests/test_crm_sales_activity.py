@@ -17,13 +17,13 @@ CRM_EDIT = {"crm": (False, True, True, False)}
 
 @pytest.fixture()
 def dashboard(monkeypatch):
-    state: dict = {"requests": [], "exchange": [], "dial": []}
+    state: dict = {"requests": [], "exchange": [], "dial": [], "junk": []}
 
     def handle(request: httpx.Request) -> httpx.Response:
         state["requests"].append(request)
         assert request.headers["x-api-key"] == "test-key"
         path = request.url.path
-        kind = "exchange" if path.endswith("/lead-exchanges") else "dial" if path.endswith("/lead-dials") else None
+        kind = {"/lead-exchanges": "exchange", "/lead-dials": "dial", "/junk-leads": "junk"}.get(path[path.rfind("/"):])
         if kind is None:
             return httpx.Response(404, json={"detail": "Not Found"})
         if request.url.params.get("date_from", "") > "2026-12-26" or request.url.params.get("date_to", "9") < "2026-12-20":
@@ -71,7 +71,9 @@ def test_fetch_saves_and_scopes(client, db, dashboard):
     assert result["status"] == "ok", result
     assert result["result"]["dial"]["created"] == 2 and result["result"]["exchange"]["created"] == 1
     paths = {request.url.path for request in dashboard["requests"]}
-    assert paths == {"/api/v1/integrations/lead-dials", "/api/v1/integrations/lead-exchanges"}
+    assert paths == {
+        "/api/v1/integrations/lead-dials", "/api/v1/integrations/lead-exchanges", "/api/v1/integrations/junk-leads",
+    }
 
     row = db.scalar(select(CrmSalesActivity).where(CrmSalesActivity.external_id == "x1"))
     assert (row.user_id, row.from_user_id, row.lead_id, row.note) == (se.id, other.id, lead["id"], "Shuffle")
@@ -95,6 +97,33 @@ def test_fetch_saves_and_scopes(client, db, dashboard):
     status = sales_activity_fetch.status(db)["result"]["dial"]
     assert (status["skipped"], status["updated"], status["created"]) == (1, 1, 0)
     assert db.scalar(select(CrmSalesActivity).where(CrmSalesActivity.external_id == "d2")).connected is True
+
+
+def test_real_exchange_shape_and_junk(client, db, dashboard):
+    """The exchange row exactly as the Dashboard sent it (Dec 2026), plus a junk lead."""
+    admin = auth_headers(login(client))
+    create_user_with_permissions(db, "abu@example.com", "Abu Jafar", CRM_EDIT)
+    create_user_with_permissions(db, "mou@example.com", "Momtaz Parvin Mou", CRM_EDIT)
+    abu, mou, boss = job_id_for("abu@example.com"), job_id_for("mou@example.com"), job_id_for("admin@example.com")
+    lead = client.post("/api/v1/crm/leads", headers=admin, json={"name": "Test", "mobile": "01760000000"}).json()
+    dashboard["exchange"] = [
+        {"id": 1, "crm_lead_id": "not-in-this-crm", "crm_lead_code": lead["lead_code"], "kind": "team",
+         "from_job_id": abu, "to_job_id": mou, "by_admin_job_id": boss, "at": "2026-12-26T19:48:44.706879+00:00"},
+    ]
+    dashboard["junk"] = [
+        {"id": 5, "crm_lead_id": lead["id"], "status": "waiting", "from_job_id": abu, "junked_at": "2026-12-25T09:00:00+06:00",
+         "reason": "Wrong number"},
+    ]
+    assert sales_activity_fetch.fetch_activity(db, trigger="schedule")["status"] == "ok"
+
+    [move] = client.get(LIST, headers=admin, params={"kind": "exchange"}).json()["items"]
+    assert move["lead_id"] == lead["id"]  # found by crm_lead_code when the id is unknown
+    assert (move["from_name"], move["employee_name"], move["by_name"]) == ("Abu Jafar", "Momtaz Parvin Mou", "System Administrator")
+    assert (move["result"], move["happened_at"]) == ("team", "2026-12-26T19:48:44")
+    assert client.get(LIST, headers=admin, params={"kind": "exchange", "job_id": boss}).json()["total"] == 1
+
+    [junk] = client.get(LIST, headers=admin, params={"kind": "junk"}).json()["items"]
+    assert (junk["result"], junk["from_name"], junk["note"], junk["lead_id"]) == ("waiting", "Abu Jafar", "Wrong number", lead["id"])
 
 
 def test_not_configured_and_errors(client, db, monkeypatch, dashboard):

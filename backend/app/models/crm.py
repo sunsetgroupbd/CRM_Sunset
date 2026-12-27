@@ -524,8 +524,8 @@ class CrmMeeting(Base):
 class CrmSalesActivity(Base):
     """Sales activity pulled from the Sunset Call Dashboard.
 
-    ``kind`` is ``exchange`` (a lead moved from one employee to another) or ``dial`` (a dial on a
-    New Assignment lead). One row per Dashboard row, upserted by (kind, external_id). The
+    ``kind`` is ``exchange`` (a lead moved from one employee to another), ``dial`` (a dial on a
+    New Assignment lead) or ``junk`` (a junk lead, waiting or given out). One row per Dashboard row, upserted by (kind, external_id). The
     Dashboard's own row is kept in ``raw`` so the fields can be re-read without fetching again.
     ``happened_at`` and ``source_updated_at`` are UTC.
     """
@@ -546,14 +546,18 @@ class CrmSalesActivity(Base):
     lead_code: Mapped[str | None] = mapped_column(String(40))
     customer_name: Mapped[str | None] = mapped_column(String(150))
     customer_mobile: Mapped[str | None] = mapped_column(String(20))
-    # The caller (dial) or the employee who received the lead (exchange).
+    # The caller (dial), the employee who received the lead (exchange) or its current holder (junk).
     user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
     job_id: Mapped[str | None] = mapped_column(String(30))
     employee_name: Mapped[str | None] = mapped_column(String(150))
-    # Exchange only: the employee the lead moved away from.
+    # The employee the lead moved away from (exchange) or who marked it junk (junk).
     from_user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
     from_job_id: Mapped[str | None] = mapped_column(String(30))
     from_name: Mapped[str | None] = mapped_column(String(150))
+    # The admin who made the move (exchange) or gave the junk lead out.
+    by_user_id: Mapped[str | None] = mapped_column(String(36))
+    by_job_id: Mapped[str | None] = mapped_column(String(30))
+    by_name: Mapped[str | None] = mapped_column(String(150))
     happened_at: Mapped[datetime | None] = mapped_column(DateTime)
     duration_sec: Mapped[int | None] = mapped_column(Integer)
     result: Mapped[str | None] = mapped_column(String(60))
