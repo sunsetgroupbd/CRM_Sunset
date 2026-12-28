@@ -3,7 +3,7 @@ import type { ResourceField } from "@/components/settings/ResourcePage";
 /**
  * Describes every CRM master list that is edited through the generic
  * /crm/settings/[entity] screen. The slug matches the API path
- * /crm/config/{slug}. Teams have their own screen (/crm/settings/teams).
+ * /crm/config/{slug}. Teams are built from the G.L / C.O / T.L chain on People.
  */
 
 export type ConfigColumnKind = "text" | "percent" | "number" | "money" | "stage" | "source" | "formId" | "date";

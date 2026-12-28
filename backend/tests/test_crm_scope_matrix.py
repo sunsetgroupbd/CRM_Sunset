@@ -12,6 +12,7 @@ import pytest
 from openpyxl import load_workbook
 
 from app.core.clock import local_now
+from tests.conftest import make_group
 from tests.test_crm import (
     _create_lead,
     _create_seeded_role_user,
@@ -44,11 +45,7 @@ def world(client, db):
         "cr": _user_token(client, "scope.cr@example.com"),
         "admin": _user_token(client, "scope.admin@example.com"),
     }
-    team = client.post(
-        f"{CRM}/teams", headers=admin,
-        json={"name": "Matrix Team", "leader_user_id": users["tl"].id, "member_ids": [users["a"].id], "is_active": True},
-    )
-    assert team.status_code == 201, team.text
+    assert make_group(db, users["tl"], [users["a"]])
 
     leads = {
         "a1": _create_lead(client, admin, name="Alpha One", mobile="01710000001", assigned_sr_id=users["a"].id),

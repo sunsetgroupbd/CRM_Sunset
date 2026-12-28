@@ -18,7 +18,7 @@ from sqlalchemy import Float, and_, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.crm.common import GROUP as CRM_GROUP
-from app.api.v1.crm.common import scope_info, scoped_lead_ids, search_clause
+from app.api.v1.crm.common import lead_in_team, scope_info, scoped_lead_ids, search_clause
 from app.api.v1.crm.reports.params import ReportParams
 from app.core.clock import company_tz, local_now, utc_bounds_for_local_dates
 from app.core.permissions import can_view_all
@@ -100,7 +100,7 @@ class ReportContext:
         if use_lead_date:
             clauses.extend(self.date_range(CrmLead.lead_date))
         if team and p.team_id:
-            clauses.append(CrmLead.team_id == p.team_id)
+            clauses.append(lead_in_team(p.team_id))
         if p.source_id:
             clauses.append(CrmLead.lead_source_id == p.source_id)
         if stage and p.stage_id:

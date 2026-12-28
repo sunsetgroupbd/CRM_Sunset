@@ -96,6 +96,33 @@ def cleanup_files():
     shutil.rmtree(_RUN_DIR, ignore_errors=True)
 
 
+def make_group(db, leader: User, members: list[User] = (), level: str = "tl") -> str:
+    """Make ``leader`` a G.L / C.O / T.L with ``members`` below them; returns the group (team) id.
+
+    Groups replaced hand-made teams: they are built from the sales chain on employees.
+    """
+    from app.models import CrmTeam, Employee
+    from app.services.employees import create_employee_for_user
+    from app.services.sales_chain import sync_groups
+
+    def employee_of(user: User) -> Employee:
+        user = db.get(User, user.id)
+        if user.employee_id is None:
+            employee = create_employee_for_user(db, user)
+            employee.phone = "01700000000"
+            db.flush()
+            return employee
+        return db.get(Employee, user.employee_id)
+
+    head = employee_of(leader)
+    head.level = level
+    for member in members:
+        setattr(employee_of(member), f"{level}_employee_id", head.id)
+    sync_groups(db)
+    db.commit()
+    return db.scalar(select(CrmTeam.id).where(CrmTeam.leader_user_id == leader.id, CrmTeam.is_active.is_(True)))
+
+
 def create_user_with_permissions(
     db,
     email: str,

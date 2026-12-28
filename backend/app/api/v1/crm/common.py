@@ -52,14 +52,21 @@ def team_member_ids(db: Session, team_ids: list[str]) -> list[str]:
     )
 
 
+def lead_in_team(team_id: str) -> Any:
+    """Leads of a group: tagged with it, or with an SR / CR who is in it (groups overlap: a G.L's group
+    holds the C.O and T.L groups below it)."""
+    members = select(CrmTeamMember.user_id).where(CrmTeamMember.team_id == team_id)
+    return or_(CrmLead.team_id == team_id, CrmLead.assigned_sr_id.in_(members), CrmLead.assigned_cr_id.in_(members))
+
+
 def lead_scope(stmt: Any, db: Session, user: User) -> Any:
     """Server-side visibility, the same for every role.
 
     * ``view_all`` on the CRM group: every lead.
     * Otherwise: leads where the user is the assigned SR or CR, plus leads the
       user created that nobody has been assigned to yet.
-    * Plus, when the user leads an active team: the team's leads (by team or by
-      SR/CR membership).
+    * Plus, when the user is a G.L, C.O or T.L: the leads of everyone below them
+      (their automatic group, see ``app/services/sales_chain.py``).
     """
     if can_view_all(db, user, GROUP):
         return stmt
@@ -91,7 +98,7 @@ def scoped_lead_ids(db: Session, user: User, *, include_deleted: bool = False):
 
 
 def can_reassign_leads(db: Session, user: User) -> bool:
-    """Only managers move leads between people: CRM view-all users and active team leaders."""
+    """Only managers move leads between people: CRM view-all users and G.L / C.O / T.L (group leaders)."""
     return can_view_all(db, user, GROUP) or bool(lead_team_ids(db, user))
 
 
@@ -99,7 +106,7 @@ def require_reassign(db: Session, user: User) -> None:
     if not can_reassign_leads(db, user):
         raise AppError(
             403,
-            "Only a team leader or an admin can assign or transfer leads.",
+            "Only a G.L, C.O, T.L or an admin can assign or transfer leads.",
             "reassign_not_allowed",
         )
 
@@ -237,9 +244,9 @@ def named_map(db: Session, model: Any, ids: list[str | None]) -> dict[str, str]:
 
 
 def team_for_user(db: Session, user_id: str | None) -> str | None:
-    if not user_id:
-        return None
-    return db.scalar(select(CrmTeamMember.team_id).where(CrmTeamMember.user_id == user_id).limit(1))
+    from app.services.sales_chain import group_for_user
+
+    return group_for_user(db, user_id)
 
 
 def record_stage_change(
@@ -515,7 +522,7 @@ def apply_lead_filters(stmt: Any, filters: LeadFilters, db: Session) -> Any:
     if f.category_id:
         stmt = stmt.where(CrmLead.lead_category_id == f.category_id)
     if f.team_id:
-        stmt = stmt.where(CrmLead.team_id == f.team_id)
+        stmt = stmt.where(lead_in_team(f.team_id))
     if f.project_id:
         stmt = stmt.where(CrmLead.project_id == f.project_id)
     area_ids = [value for value in (f.area_ids or "").split(",") if value.strip()]

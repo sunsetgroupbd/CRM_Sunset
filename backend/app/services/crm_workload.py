@@ -141,14 +141,14 @@ def visible_users(db: Session, actor: User) -> list[User]:
 
 
 def _team_names(db: Session, user_ids: list[str]) -> dict[str, str]:
-    if not user_ids:
-        return {}
-    rows = db.execute(
-        select(CrmTeamMember.user_id, CrmTeam.name)
-        .join(CrmTeam, CrmTeam.id == CrmTeamMember.team_id)
-        .where(CrmTeamMember.user_id.in_(user_ids), CrmTeam.is_active.is_(True))
-    ).all()
-    return {user_id: name for user_id, name in rows}
+    """Each person's own group (if they lead one) or the nearest group above them."""
+    names = {team.id: team.name for team in db.scalars(select(CrmTeam).where(CrmTeam.is_active.is_(True))).all()}
+    result = {}
+    for user_id in user_ids:
+        team_id = _team_of(db, user_id)
+        if team_id in names:
+            result[user_id] = names[team_id]
+    return result
 
 
 def _can_edit_crm(db: Session, user: User) -> bool:
@@ -444,14 +444,8 @@ def build_workload(db: Session, actor: User, days: int | None = None) -> dict:
 
     order = {"red": 0, "amber": 1, "green": 2}
     rows.sort(key=lambda row: (order[row["band"]], -row["load"], row["name"].lower()))
-    team_rows = db.execute(
-        select(CrmTeamMember.user_id, CrmTeamMember.team_id).where(
-            CrmTeamMember.user_id.in_(user_ids)
-        )
-    ).all()
-    team_by_user = {user_id: team_id for user_id, team_id in team_rows}
     for row in rows:
-        row["team_id"] = team_by_user.get(row["user_id"])
+        row["team_id"] = _team_of(db, row["user_id"])
 
     summary = {
         "people": len(rows),
@@ -737,7 +731,7 @@ def _plan_rebalance(db: Session, actor: User, payload) -> dict:
         if user.id not in source_ids
         and _can_edit_crm(db, user)
         and employee_phone_for_user(user)
-        and (not payload.team_id or _team_of(db, user.id) == payload.team_id)
+        and (not payload.team_id or _in_team(db, user.id, payload.team_id))
     ]
     if not recipients:
         return {"moves": [], "candidates": 0, "by_source": {}, "by_target": {}, "message": "No other CRM user is available to take these leads."}
@@ -820,8 +814,16 @@ def _plan_rebalance(db: Session, actor: User, payload) -> dict:
 
 
 def _team_of(db: Session, user_id: str) -> str | None:
-    return db.scalar(
-        select(CrmTeamMember.team_id).where(CrmTeamMember.user_id == user_id).limit(1)
+    from app.services.sales_chain import group_for_user
+
+    return group_for_user(db, user_id)
+
+
+def _in_team(db: Session, user_id: str, team_id: str) -> bool:
+    return bool(
+        db.scalar(
+            select(CrmTeamMember.id).where(CrmTeamMember.user_id == user_id, CrmTeamMember.team_id == team_id).limit(1)
+        )
     )
 
 

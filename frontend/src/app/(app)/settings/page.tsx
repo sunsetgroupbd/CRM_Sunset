@@ -28,7 +28,6 @@ const icons: Record<string, LucideIcon> = {
   "/settings/branches": Building2,
   "/settings/departments": GitBranch,
   "/settings/designations": UsersRound,
-  "/settings/employees": UsersRound,
   "/settings/users": UsersRound,
   "/settings/roles": ShieldCheck,
   "/settings/approvals": ShieldCheck,
@@ -41,12 +40,11 @@ const icons: Record<string, LucideIcon> = {
 };
 
 const shortDescriptions: Record<string, string> = {
-  "/crm/settings": "Stages, statuses, teams.",
+  "/crm/settings": "Stages, statuses, auto-assign.",
   "/settings/branches": "Offices and locations.",
   "/settings/departments": "Company departments.",
   "/settings/designations": "Job titles.",
-  "/settings/employees": "Employee records.",
-  "/settings/users": "Login accounts.",
+  "/settings/users": "Staff, designation and sign-in.",
   "/settings/roles": "Access by module.",
   "/settings/approvals": "Approval workflows.",
   "/settings/modules": "Enable or disable modules.",

@@ -61,11 +61,6 @@ export default function CrmSettingsPage() {
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <SettingCard
-              href="/crm/settings/teams"
-              title="Teams"
-              summary="Teams and leaders."
-            />
-            <SettingCard
               href="/crm/settings/auto-assign"
               title="Facebook auto-assign"
               summary="Assign Facebook leads automatically."

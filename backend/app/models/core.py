@@ -94,6 +94,18 @@ class Employee(Base, TimestampMixin):
     total_experience_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
     real_estate_experience_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
+    # Sales chain: admin, gl (Group leader), co (Coordinator), tl (Team leader) or employee.
+    # Each person may name anyone above their own level; every link is optional.
+    level: Mapped[str] = mapped_column(String(20), default="employee", server_default="employee", nullable=False)
+    gl_employee_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("employees.id", ondelete="SET NULL"), index=True
+    )
+    co_employee_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("employees.id", ondelete="SET NULL"), index=True
+    )
+    tl_employee_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("employees.id", ondelete="SET NULL"), index=True
+    )
 
     department: Mapped[Department | None] = relationship()
     designation: Mapped[Designation | None] = relationship()

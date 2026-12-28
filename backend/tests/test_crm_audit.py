@@ -58,14 +58,6 @@ def test_every_crm_mutation_writes_an_audit_row_with_an_entity_id(client, db):
     area = call("config create", "POST", "/config/areas", {"name": "Audit Area", "is_active": True})
     call("config update", "PUT", f"/config/areas/{area['id']}", {"name": "Audit Area 2", "is_active": True})
     call("config delete", "DELETE", f"/config/areas/{area['id']}")
-    team = call(
-        "team create", "POST", "/teams",
-        {"name": "Audit Team", "leader_user_id": leader.id, "member_ids": [se.id], "is_active": True},
-    )
-    call(
-        "team update", "PUT", f"/teams/{team['id']}",
-        {"name": "Audit Team 2", "leader_user_id": leader.id, "member_ids": [se.id], "is_active": True},
-    )
     call("setting", "PUT", "/settings/facebook_auto_assign_enabled", {"value": False})
 
     # --- leads ---------------------------------------------------------------
@@ -144,7 +136,7 @@ def test_every_crm_mutation_writes_an_audit_row_with_an_entity_id(client, db):
     call("fb delete", "DELETE", f"/facebook/inbox/{pending['id']}")
 
     assert not problems, "\n".join(problems)
-    assert len(calls) >= 40
+    assert len(calls) >= 38  # team create / update went away: teams come from the sales chain
 
     # The audit rows must be about records that really exist.
     lead_ids = set(db.scalars(select(CrmLead.id)).all())

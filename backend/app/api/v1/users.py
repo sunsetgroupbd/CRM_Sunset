@@ -19,6 +19,7 @@ from app.core.security import hash_password
 from app.models import Branch, Employee, Role, User
 from app.schemas.common import Page
 from app.services.employees import find_employee_by_code, next_employee_code
+from app.services.sales_chain import sync_groups
 from app.services.sessions import end_all_sessions
 from app.schemas.core import MessageResponse, UserCreate, UserOption, UserOut, UserUpdate
 
@@ -162,6 +163,7 @@ def create_user(
         new_values={"name": payload.name, "email": payload.email, "role_id": payload.role_id},
         request=request,
     )
+    sync_groups(db)
     commit_or_conflict(db, "A user with this email or employee already exists.")
     db.refresh(account)
     return account
@@ -218,6 +220,7 @@ def update_user(
         },
         request=request,
     )
+    sync_groups(db)
     commit_or_conflict(db, "Another user already uses this email or employee.")
     db.refresh(account)
     return account
@@ -239,5 +242,6 @@ def deactivate_user(
     account.updated_by = current_user.id
     end_all_sessions(db, account)
     record_audit(db, current_user.id, "deactivate", "user", account.id, old_values=old, new_values={"status": "inactive"}, request=request)
+    sync_groups(db)
     db.commit()
     return MessageResponse(message="User account deactivated.")

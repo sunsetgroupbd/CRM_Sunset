@@ -62,7 +62,7 @@ export const settingsGroups: { title: string; items: SettingsItem[] }[] = [
   {
     title: "CRM",
     items: [
-      { label: "CRM Setup", href: "/crm/settings", description: "Stages, statuses, teams.", group: "crm_config" },
+      { label: "CRM Setup", href: "/crm/settings", description: "Stages, statuses, auto-assign.", group: "crm_config" },
     ],
   },
   {
@@ -76,8 +76,7 @@ export const settingsGroups: { title: string; items: SettingsItem[] }[] = [
   {
     title: "People and access",
     items: [
-      { label: "Employees", href: "/settings/employees", description: "Employee records and basic salary.", group: "hrm" },
-      { label: "Users", href: "/settings/users", description: "Login accounts linked to employees and roles.", group: "user_management" },
+      { label: "People", href: "/settings/users", description: "Staff, designation (G.L / C.O / T.L) and sign-in.", group: "user_management" },
       { label: "Roles & Permissions", href: "/settings/roles", description: "View All, View, Edit and Delete per module.", group: "roles_permissions" },
       { label: "Approval Layers", href: "/settings/approvals", description: "Who approves each document and in what order.", group: "approvals" },
     ],

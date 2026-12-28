@@ -10,6 +10,7 @@ from app.core.errors import AppError
 from app.core.security import generate_opaque_token, hash_password
 from app.models import Employee, Role, User
 from app.services.employees import create_employee_for_user, find_employee_by_code
+from app.services.sales_chain import level_for_supabase_role, sync_groups
 from app.services.supabase_auth import SupabaseAccount
 
 # Supabase profiles.role -> CRM role slug. Anything else gets the lowest role.
@@ -28,7 +29,12 @@ def crm_role_slug(account: SupabaseAccount) -> str:
 
 
 def create_crm_user(
-    db: Session, account: SupabaseAccount, employee: Employee | None, actor_id: str | None = None
+    db: Session,
+    account: SupabaseAccount,
+    employee: Employee | None,
+    actor_id: str | None = None,
+    *,
+    sync: bool = True,
 ) -> User:
     """Add the CRM user (and employee, if missing) for a Supabase login. Raises AppError on a clash."""
     email = (account.email or (employee.email if employee else None) or "").strip().lower()
@@ -63,6 +69,11 @@ def create_crm_user(
         employee.joining_date = account.joining_date
     else:
         user.employee_id = employee.id
+    # Level from the Supabase role, only for someone whose level was never set.
+    if employee.level == "employee":
+        employee.level = level_for_supabase_role(account.role)
+    if sync:
+        sync_groups(db)
     record_audit(
         db, actor_id or user.id, "create", "user", user.id,
         new_values={"source": "supabase", "job_id": account.job_id, "role": slug},
@@ -107,8 +118,9 @@ def import_accounts(db: Session, accounts: list[SupabaseAccount], apply: bool = 
             result.skipped.append((account.job_id, problem))
             continue
         if apply:
-            create_crm_user(db, account, employee)
+            create_crm_user(db, account, employee, sync=False)
         result.created.append(account.job_id)
     if apply:
+        sync_groups(db)
         db.commit()
     return result

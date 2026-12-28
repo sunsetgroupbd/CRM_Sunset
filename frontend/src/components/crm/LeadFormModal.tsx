@@ -77,7 +77,7 @@ export function LeadFormModal({
   const [busy, setBusy] = useState(false);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  // Only team leaders and View All users may change who a lead is assigned to (checked by the API too).
+  // Only G.L / C.O / T.L and View All users may change who a lead is assigned to (checked by the API too).
   const [canReassign, setCanReassign] = useState(false);
 
   useEffect(() => {
@@ -393,7 +393,7 @@ export function LeadFormModal({
               onChange={(event) => update("assigned_sr_id", event.target.value)}
               options={assigneeOptions(users, lead?.assigned_sr_id, lead?.assigned_sr_name)}
               disabled={!canReassign}
-              helper={canReassign ? undefined : "Your team leader assigns leads."}
+              helper={canReassign ? undefined : "Your G.L, C.O or T.L assigns leads."}
             />
             <Select
               label="Assigned customer representative"
@@ -401,7 +401,7 @@ export function LeadFormModal({
               onChange={(event) => update("assigned_cr_id", event.target.value)}
               options={assigneeOptions(users, lead?.assigned_cr_id, lead?.assigned_cr_name)}
               disabled={!canReassign}
-              helper={canReassign ? undefined : "Your team leader assigns leads."}
+              helper={canReassign ? undefined : "Your G.L, C.O or T.L assigns leads."}
             />
           </div>
         </section>

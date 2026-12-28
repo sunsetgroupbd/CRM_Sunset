@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
-from app.api.v1.crm.common import lead_team_ids, scope_info, scoped_lead_ids, team_member_ids, user_names
+from app.api.v1.crm.common import lead_in_team, lead_team_ids, scope_info, scoped_lead_ids, team_member_ids, user_names
 from app.core.clock import company_tz, local_now, utc_bounds_for_local_dates
 from app.core.database import get_db
 from app.core.permissions import can_view_all
@@ -112,7 +112,7 @@ class Scope:
         self.lead_clauses: list[Any] = [CrmLead.id.in_(scoped_lead_ids(db, user))]
         people: set[str] | None = None if self.view_all else {user.id, *team_member_ids(db, lead_team_ids(db, user))}
         if team_id:
-            self.lead_clauses.append(CrmLead.team_id == team_id)
+            self.lead_clauses.append(lead_in_team(team_id))
             members = set(db.scalars(select(CrmTeamMember.user_id).where(CrmTeamMember.team_id == team_id)).all())
             people = members if people is None else people & members
         if user_id:

@@ -86,6 +86,8 @@ interface ResourcePageProps<T extends { id: string }> {
   rowKey?: (row: T) => string;
   rowLabel?: (row: T) => string;
   mapRowToForm?: (row: T) => Record<string, unknown>;
+  /** Reshape the form values before they are sent (e.g. spread one custom field into several). */
+  mapFormToPayload?: (payload: Record<string, unknown>) => Record<string, unknown>;
   extraQuery?: Record<string, string | undefined>;
   readOnly?: boolean;
   headerActions?: ReactNode;
@@ -138,6 +140,7 @@ export function ResourcePage<T extends { id: string }>({
   rowKey,
   rowLabel,
   mapRowToForm,
+  mapFormToPayload,
   extraQuery,
   readOnly = false,
   headerActions,
@@ -323,13 +326,14 @@ export function ResourcePage<T extends { id: string }>({
       }
     }
 
+    const body = mapFormToPayload ? mapFormToPayload(payload) : payload;
     setSaving(true);
     try {
       if (editing) {
-        await api.put<T>(`/${endpoint}/${editing.id}`, payload);
+        await api.put<T>(`/${endpoint}/${editing.id}`, body);
         success(`${itemLabel} updated`);
       } else {
-        await api.post<T>(`/${endpoint}`, payload);
+        await api.post<T>(`/${endpoint}`, body);
         success(`${itemLabel} added`);
       }
       setModalOpen(false);

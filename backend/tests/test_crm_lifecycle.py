@@ -396,11 +396,9 @@ def test_mark_sold_permission_fields_and_journey(client, db):
     lead = _create_lead(client, admin, name="Sold Lead", mobile="01744000001")
     _assign(client, admin, [lead["id"]], se.id)
     # Make the team leader see the lead through a team.
-    team = client.post(
-        f"{API}/teams", headers=admin,
-        json={"name": "Sold Team", "leader_user_id": tl.id, "member_ids": [se.id], "is_active": True},
-    )
-    assert team.status_code == 201, team.text
+    from tests.conftest import make_group
+
+    assert make_group(db, tl, [se])
 
     forbidden = client.post(f"{API}/leads/{lead['id']}/sold", headers=se_token, json={"sold_amount": 5000000})
     assert forbidden.status_code == 403

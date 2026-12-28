@@ -112,6 +112,37 @@ export interface Employee {
   created_at: string;
 }
 
+export type ChainLevel = "admin" | "gl" | "co" | "tl" | "employee";
+
+/** One person: the employee record, the sales chain and the sign-in account. */
+export interface Person extends Employee {
+  job_id: string;
+  name: string;
+  level: ChainLevel;
+  level_label: string;
+  gl_employee_id: string | null;
+  co_employee_id: string | null;
+  tl_employee_id: string | null;
+  gl_name: string | null;
+  co_name: string | null;
+  tl_name: string | null;
+  user_id: string | null;
+  role_id: string | null;
+  role_name: string | null;
+  last_login_at: string | null;
+}
+
+/** A G.L, C.O or T.L, for the chain dropdowns. */
+export interface ChainPerson {
+  id: string;
+  name: string;
+  job_id: string;
+  level: ChainLevel;
+  gl_employee_id: string | null;
+  co_employee_id: string | null;
+  tl_employee_id: string | null;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -337,7 +368,7 @@ export interface CrmScope {
   scope: "all" | "team" | "own";
   label: string;
   team_ids: string[];
-  /** Team leaders and View All users may assign, transfer and shuffle leads. */
+  /** G.L / C.O / T.L and View All users may assign, transfer and shuffle leads. */
   can_reassign?: boolean;
 }
 

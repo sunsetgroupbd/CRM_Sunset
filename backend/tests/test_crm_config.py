@@ -25,7 +25,7 @@ from app.models import (
     User,
 )
 from app.seed import seed
-from tests.conftest import auth_headers, create_user_with_permissions, login
+from tests.conftest import auth_headers, create_user_with_permissions, login, make_group
 
 EDIT = (False, True, True, False)
 VIEW = (False, True, False, False)
@@ -192,16 +192,6 @@ def test_every_config_mutation_is_audited(client, db):
     ).all()
     assert sorted(actions) == ["create", "delete", "update"]
 
-    team = client.post("/api/v1/crm/teams", headers=headers, json={"name": "Audit Team"})
-    assert team.status_code == 201, team.text
-    team_id = team.json()["id"]
-    client.put(f"/api/v1/crm/teams/{team_id}", headers=headers, json={"name": "Audit Team B"})
-    client.delete(f"/api/v1/crm/teams/{team_id}", headers=headers)
-    actions = db.scalars(
-        select(AuditLog.action).where(AuditLog.entity_type == "crm_teams", AuditLog.entity_id == team_id)
-    ).all()
-    assert sorted(actions) == ["create", "delete", "update"]
-
 
 def test_delete_in_use_gives_409_and_unused_deletes(client):
     headers = _admin(client)
@@ -306,67 +296,17 @@ def test_duplicate_names_and_funnel_order_are_rejected(client):
     assert ok.status_code == 200 and ok.json()["probability"] == 12
 
 
-def test_team_members_removal_and_one_team_per_user(client, db):
+def test_teams_are_built_from_the_chain_and_cannot_be_edited_by_hand(client, db):
     headers = _admin(client)
     leader = _user(db, "lead.one@example.com", "Leader One", "lead_one")
     a = _user(db, "mem.a@example.com", "Member A", "mem_a")
-    b = _user(db, "mem.b@example.com", "Member B", "mem_b")
-
-    alpha = client.post(
-        "/api/v1/crm/teams",
-        headers=headers,
-        json={"name": "Alpha", "leader_user_id": leader.id, "member_ids": [a.id, b.id]},
-    )
-    assert alpha.status_code == 201, alpha.text
-    alpha_id = alpha.json()["id"]
-    assert set(alpha.json()["member_ids"]) == {a.id, b.id, leader.id}
-
-    # Dropping B from the list removes B.
-    updated = client.put(
-        f"/api/v1/crm/teams/{alpha_id}",
-        headers=headers,
-        json={"name": "Alpha", "leader_user_id": leader.id, "member_ids": [a.id]},
-    )
-    assert updated.status_code == 200, updated.text
-    assert set(updated.json()["member_ids"]) == {a.id, leader.id}
-    assert db.scalar(select(func.count(CrmTeamMember.id)).where(CrmTeamMember.user_id == b.id)) == 0
-
-    # Adding A to another team moves them and says so.
-    beta = client.post(
-        "/api/v1/crm/teams", headers=headers, json={"name": "Beta", "member_ids": [a.id, b.id]}
-    )
-    assert beta.status_code == 201, beta.text
-    assert any("Member A" in warning for warning in beta.json()["warnings"])
-    db.expire_all()
-    memberships = db.scalars(select(CrmTeamMember.team_id).where(CrmTeamMember.user_id == a.id)).all()
-    assert memberships == [beta.json()["id"]]
-    for user in (a, b, leader):
-        assert db.scalar(select(func.count(CrmTeamMember.id)).where(CrmTeamMember.user_id == user.id)) <= 1
-
-
-def test_team_rejects_inactive_leader_and_duplicate_name(client, db):
-    headers = _admin(client)
-    inactive = _user(db, "gone@example.com", "Gone User", "gone_user")
-    inactive.status = "inactive"
-    db.commit()
-    bad = client.post("/api/v1/crm/teams", headers=headers, json={"name": "Bad", "leader_user_id": inactive.id})
-    assert bad.status_code == 422
-    assert client.post("/api/v1/crm/teams", headers=headers, json={"name": "Dup"}).status_code == 201
-    assert client.post("/api/v1/crm/teams", headers=headers, json={"name": "dup"}).status_code == 409
-
-
-def test_team_with_leads_cannot_be_deleted(client, db):
-    headers = _admin(client)
-    member = _user(db, "tm@example.com", "Team Man", "team_man")
-    team = client.post("/api/v1/crm/teams", headers=headers, json={"name": "Busy", "member_ids": [member.id]}).json()
-    lead = client.post(
-        "/api/v1/crm/leads",
-        headers=headers,
-        json={"name": "Team Lead", "mobile": "01712345679", "assigned_sr_id": member.id},
-    )
-    assert lead.status_code == 201, lead.text
-    assert lead.json()["team_id"] == team["id"]
-    assert client.delete(f"/api/v1/crm/teams/{team['id']}", headers=headers).status_code == 409
+    team_id = make_group(db, leader, [a])
+    listed = client.get("/api/v1/crm/teams", headers=headers).json()["items"]
+    row = next(item for item in listed if item["id"] == team_id)
+    assert row["name"] == "Leader One (T.L)" and set(row["member_ids"]) == {leader.id, a.id}
+    assert client.post("/api/v1/crm/teams", headers=headers, json={"name": "Hand made"}).status_code == 405
+    assert client.put(f"/api/v1/crm/teams/{team_id}", headers=headers, json={"name": "X"}).status_code in (404, 405)
+    assert client.delete(f"/api/v1/crm/teams/{team_id}", headers=headers).status_code in (404, 405)
 
 
 def test_crm_settings_whitelist_and_validation(client, db):
@@ -408,13 +348,10 @@ def test_me_scope_endpoint(client, db):
 
     leader = _user(db, "scope.tl@example.com", "Scope TL", "scope_tl")
     _user(db, "scope.se@example.com", "Scope SE", "scope_se")
-    team = client.post(
-        "/api/v1/crm/teams", headers=admin, json={"name": "Scope Team", "leader_user_id": leader.id}
-    )
-    assert team.status_code == 201
+    team_id = make_group(db, leader)
     tl_headers = auth_headers(login(client, "scope.tl@example.com", "TestPass123"))
     info = client.get("/api/v1/crm/me/scope", headers=tl_headers).json()
-    assert info["scope"] == "team" and info["team_ids"] == [team.json()["id"]] and info["label"]
+    assert info["scope"] == "team" and info["team_ids"] == [team_id] and info["label"]
     se_headers = auth_headers(login(client, "scope.se@example.com", "TestPass123"))
     assert client.get("/api/v1/crm/me/scope", headers=se_headers).json()["scope"] == "own"
     assert client.get("/api/v1/crm/me/scope").status_code == 401
@@ -428,11 +365,7 @@ def test_team_scope_follows_team_leadership_not_role_slug(client, db):
     leader = _user(db, "any.role@example.com", "Any Role Leader", "any_role")
     member = _user(db, "any.member@example.com", "Any Member", "any_member")
     outsider = _user(db, "any.out@example.com", "Any Outsider", "any_outsider")
-    client.post(
-        "/api/v1/crm/teams",
-        headers=admin,
-        json={"name": "Role Free Team", "leader_user_id": leader.id, "member_ids": [member.id]},
-    )
+    team_id = make_group(db, leader, [member])
 
     def make(name, mobile, **kwargs):
         response = client.post(
@@ -450,7 +383,7 @@ def test_team_scope_follows_team_leadership_not_role_slug(client, db):
     assert client.get(f"/api/v1/crm/leads/{outsider_lead}", headers=headers).status_code == 404
 
     # An inactive team no longer grants team scope.
-    team = db.scalar(select(CrmTeam).where(CrmTeam.name == "Role Free Team"))
+    team = db.get(CrmTeam, team_id)
     team.is_active = False
     db.commit()
     ids = {row["id"] for row in client.get("/api/v1/crm/leads", headers=headers).json()["items"]}

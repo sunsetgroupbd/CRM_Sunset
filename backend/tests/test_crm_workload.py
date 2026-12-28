@@ -27,18 +27,11 @@ API = "/api/v1/crm"
 
 
 def _make_team(client, admin, leader, members, name="Workload Team"):
-    response = client.post(
-        f"{API}/teams",
-        headers=admin,
-        json={
-            "name": name,
-            "leader_user_id": leader.id,
-            "member_ids": [member.id for member in members],
-            "is_active": True,
-        },
-    )
-    assert response.status_code == 201, response.text
-    return response.json()
+    from app.core.database import SessionLocal
+    from tests.conftest import make_group
+
+    with SessionLocal() as session:
+        return {"id": make_group(session, leader, members)}
 
 
 def _set_lead(db, lead_id, **values):

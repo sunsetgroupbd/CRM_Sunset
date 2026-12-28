@@ -220,22 +220,14 @@ def test_team_leader_scope_and_customer_representative_scope(client, db):
     member_token = _user_token(client, "member@example.com")
     cr_token = _user_token(client, "cr@example.com")
 
-    team = client.post(
-        "/api/v1/crm/teams",
-        headers=headers,
-        json={
-            "name": "Alpha Team",
-            "leader_user_id": leader.id,
-            "member_ids": [member.id],
-            "is_active": True,
-        },
-    )
-    assert team.status_code == 201, team.text
+    from tests.conftest import make_group
+
+    assert make_group(db, leader, [member])
 
     member_lead = _create_lead(
         client, headers, name="Member Lead", mobile="01812345678", assigned_sr_id=member.id
     )
-    assert member_lead["team_name"] == "Alpha Team"
+    assert member_lead["team_name"] == "Team Leader (T.L)"
     leader_list = client.get("/api/v1/crm/leads", headers=leader_token).json()
     assert any(item["id"] == member_lead["id"] for item in leader_list["items"])
     assert client.get(f"/api/v1/crm/leads/{member_lead['id']}", headers=leader_token).status_code == 200

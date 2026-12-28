@@ -365,18 +365,11 @@ def test_stale_unread_reminders_are_cleared_on_lead_changes(client, db):
 
 
 def _make_team(client, admin, leader, members, name="Reminder Team"):
-    response = client.post(
-        f"{API}/teams",
-        headers=admin,
-        json={
-            "name": name,
-            "leader_user_id": leader.id,
-            "member_ids": [member.id for member in members],
-            "is_active": True,
-        },
-    )
-    assert response.status_code == 201, response.text
-    return response.json()
+    from app.core.database import SessionLocal
+    from tests.conftest import make_group
+
+    with SessionLocal() as session:
+        return {"id": make_group(session, leader, members)}
 
 
 def test_admin_daily_summary_scope_content_dedupe_and_day_boundary(client, db, monkeypatch):

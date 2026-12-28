@@ -17,6 +17,7 @@ from app.api.v1.crm.common import (
     get_lead,
     is_new_assignment_stage,
     lead_filters_dep,
+    lead_in_team,
     lead_scope,
     named_map,
     new_assignment_stage_id,
@@ -541,7 +542,7 @@ def _queue_common_filters(
     if user_id:
         stmt = stmt.where(or_(CrmLead.assigned_sr_id == user_id, CrmLead.next_assignee_id == user_id))
     if team_id:
-        stmt = stmt.where(CrmLead.team_id == team_id)
+        stmt = stmt.where(lead_in_team(team_id))
     if project_id:
         stmt = stmt.where(CrmLead.project_id == project_id)
     if stage_id:
@@ -632,7 +633,7 @@ def follow_up_queue(
         if user_id:
             stmt = stmt.where(CrmLeadActivity.created_by == user_id)
         if team_id:
-            stmt = stmt.where(CrmLead.team_id == team_id)
+            stmt = stmt.where(lead_in_team(team_id))
         if project_id:
             stmt = stmt.where(CrmLead.project_id == project_id)
         if stage_id:

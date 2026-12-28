@@ -632,6 +632,13 @@ def seed(db: Session | None = None) -> dict:
 
         job_ids_added = _give_every_user_a_job_id(session, admin)
         _move_admin_job_id(session, admin)
+        if admin is not None and admin.employee is not None and admin.employee.level == "employee":
+            admin.employee.level = "admin"
+
+        # CRM groups (the old teams) are built from the G.L / C.O / T.L chain.
+        from app.services.sales_chain import sync_groups
+
+        sync_groups(session)
 
         session.commit()
         summary = {

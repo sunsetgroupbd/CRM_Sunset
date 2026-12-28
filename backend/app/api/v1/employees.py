@@ -18,6 +18,7 @@ from app.core.permissions import scoped_query
 from app.models import Branch, Department, Designation, Employee, EmployeeSalesTarget, User
 from app.schemas.common import Page
 from app.schemas.core import EmployeeOut, EmployeePayload, MessageResponse
+from app.services.sales_chain import clear_broken_links, sync_groups
 
 router = APIRouter(prefix="/employees", tags=["Employees"])
 GROUP = "hrm"
@@ -140,6 +141,9 @@ def update_employee(
         setattr(employee, field, value)
     _apply_sales_targets(employee, payload, user.id)
     employee.updated_by = user.id
+    if employee.status != old.get("status"):
+        clear_broken_links(db, employee)
+    sync_groups(db)
     record_audit(db, user.id, "update", "employee", employee.id, old_values=old, new_values=payload.model_dump(), request=request)
     commit_or_conflict(db, "Another employee already uses this Job ID.")
     db.refresh(employee)
@@ -156,6 +160,8 @@ def delete_employee(
     employee = get_or_404(db, Employee, employee_id, "Employee")
     old = model_to_dict(employee)
     db.delete(employee)
+    db.flush()
+    sync_groups(db)
     record_audit(db, user.id, "delete", "employee", employee_id, old_values=old, request=request)
     commit_or_conflict(db, "This employee is linked to other records and cannot be deleted.")
     return MessageResponse(message="Employee deleted.")

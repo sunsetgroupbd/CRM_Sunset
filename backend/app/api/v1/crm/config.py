@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user, require_permission
 from app.api.utils import count_query, get_or_404, page_dict
-from app.api.v1.crm.common import can_reassign_leads, lookup_options, scope_info, try_clean_mobile
+from app.api.v1.crm.common import can_reassign_leads, lookup_options, scope_info, team_for_user, try_clean_mobile
 from app.core.audit import model_to_dict, record_audit
 from app.core.database import get_db
 from app.core.errors import AppError, not_found
@@ -40,7 +40,7 @@ from app.models import (
 )
 from app.schemas.common import Page
 from app.schemas.core import MessageResponse
-from app.schemas.crm import CrmSettingUpdate, LookupOut, LookupPayload, TeamPayload
+from app.schemas.crm import CrmSettingUpdate, LookupOut, LookupPayload
 
 router = APIRouter()
 CONFIG_GROUP = "crm_config"
@@ -367,7 +367,7 @@ def list_teams(
     db: Session = Depends(get_db),
     _user: User = Depends(require_permission(CONFIG_GROUP, "view")),
 ):
-    stmt = select(CrmTeam)
+    stmt = select(CrmTeam).where(CrmTeam.is_active.is_(True))
     if search:
         stmt = stmt.where(CrmTeam.name.ilike(f"%{search.strip()}%"))
     total = count_query(db, stmt)
@@ -375,150 +375,6 @@ def list_teams(
         stmt.order_by(CrmTeam.sort_order, CrmTeam.name).offset((page - 1) * page_size).limit(page_size)
     ).all()
     return page_dict([_team_payload(db, row) for row in rows], total, page, page_size)
-
-
-@router.post("/teams", response_model=LookupOut, status_code=201)
-def create_team(
-    payload: TeamPayload,
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_permission(CONFIG_GROUP, "edit")),
-):
-    _check_team_users(db, payload)
-    _check_team_name(db, payload.name)
-    team = CrmTeam(
-        name=payload.name.strip(),
-        description=payload.description,
-        leader_user_id=payload.leader_user_id,
-        is_active=payload.is_active,
-        sort_order=payload.sort_order,
-    )
-    db.add(team)
-    db.flush()
-    warnings = _set_members(db, team, payload.member_ids)
-    db.flush()
-    record_audit(db, user.id, "create", "crm_teams", team.id, new_values=payload.model_dump(), request=request)
-    db.commit()
-    db.refresh(team)
-    return _team_payload(db, team, warnings)
-
-
-@router.put("/teams/{team_id}", response_model=LookupOut)
-def update_team(
-    team_id: str,
-    payload: TeamPayload,
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_permission(CONFIG_GROUP, "edit")),
-):
-    team = get_or_404(db, CrmTeam, team_id, "Team")
-    _check_team_users(db, payload)
-    _check_team_name(db, payload.name, team.id)
-    old = model_to_dict(team)
-    old["member_ids"] = _member_ids(db, team.id)
-    team.name = payload.name.strip()
-    team.description = payload.description
-    team.leader_user_id = payload.leader_user_id
-    team.is_active = payload.is_active
-    team.sort_order = payload.sort_order
-    warnings = _set_members(db, team, payload.member_ids)
-    db.flush()
-    record_audit(db, user.id, "update", "crm_teams", team.id, old_values=old, new_values=payload.model_dump(), request=request)
-    db.commit()
-    db.refresh(team)
-    return _team_payload(db, team, warnings)
-
-
-@router.delete("/teams/{team_id}", response_model=MessageResponse)
-def delete_team(
-    team_id: str,
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_permission(CONFIG_GROUP, "delete")),
-):
-    team = get_or_404(db, CrmTeam, team_id, "Team")
-    used = int(db.scalar(select(func.count()).select_from(CrmLead).where(CrmLead.team_id == team.id)) or 0)
-    if used:
-        raise AppError(
-            409,
-            f"This team is in use by {used} lead{'s' if used != 1 else ''}. Set it to inactive instead of deleting it.",
-            "in_use",
-        )
-    old = model_to_dict(team)
-    old["member_ids"] = _member_ids(db, team.id)
-    for member in db.scalars(select(CrmTeamMember).where(CrmTeamMember.team_id == team.id)).all():
-        db.delete(member)
-    db.delete(team)
-    db.flush()
-    record_audit(db, user.id, "delete", "crm_teams", team_id, old_values=old, request=request)
-    db.commit()
-    return MessageResponse(message="Team deleted.")
-
-
-def _member_ids(db: Session, team_id: str) -> list[str]:
-    return list(db.scalars(select(CrmTeamMember.user_id).where(CrmTeamMember.team_id == team_id)).all())
-
-
-def _check_team_name(db: Session, name: str, team_id: str | None = None) -> None:
-    clash = db.scalar(
-        select(CrmTeam.id).where(func.lower(CrmTeam.name) == name.strip().lower(), CrmTeam.id != (team_id or ""))
-    )
-    if clash:
-        raise AppError(409, f"A team named “{name.strip()}” already exists.", "duplicate_name")
-
-
-def _check_team_users(db: Session, payload: TeamPayload) -> None:
-    if payload.leader_user_id:
-        leader = db.get(User, payload.leader_user_id)
-        if leader is None or leader.status != "active":
-            raise AppError(422, "Please choose an active user as the team leader.", "invalid_leader")
-    for user_id in payload.member_ids:
-        member = db.get(User, user_id)
-        if member is None:
-            raise AppError(422, "A selected team member no longer exists.", "invalid_member")
-        if member.status != "active":
-            raise AppError(422, f"{member.name} is not an active user and cannot join a team.", "invalid_member")
-
-
-def _set_members(db: Session, team: CrmTeam, member_ids: list[str]) -> list[str]:
-    """Make the team's members exactly ``member_ids``.
-
-    A user belongs to one team at a time, so anyone already in another team is
-    moved here. Returns plain-English warnings about moved users. A leader who
-    is not in any team yet is added to their own team so their leads carry it.
-    """
-    wanted = list(dict.fromkeys(member_ids))
-    if team.leader_user_id and team.leader_user_id not in wanted:
-        leader_team = db.scalar(
-            select(CrmTeamMember.team_id).where(CrmTeamMember.user_id == team.leader_user_id).limit(1)
-        )
-        if leader_team is None or leader_team == team.id:
-            wanted.append(team.leader_user_id)
-
-    # Remove people who were dropped from this team.
-    for existing in db.scalars(select(CrmTeamMember).where(CrmTeamMember.team_id == team.id)).all():
-        if existing.user_id not in wanted:
-            db.delete(existing)
-    db.flush()
-
-    warnings: list[str] = []
-    current = set(_member_ids(db, team.id))
-    for user_id in wanted:
-        if user_id in current:
-            continue
-        for other in db.scalars(
-            select(CrmTeamMember).where(CrmTeamMember.user_id == user_id, CrmTeamMember.team_id != team.id)
-        ).all():
-            moved_from = db.get(CrmTeam, other.team_id)
-            moved_user = db.get(User, user_id)
-            warnings.append(
-                f"{moved_user.name if moved_user else 'A user'} was moved from team "
-                f"{moved_from.name if moved_from else 'another team'}."
-            )
-            db.delete(other)
-        db.flush()
-        db.add(CrmTeamMember(team_id=team.id, user_id=user_id))
-    return warnings
 
 
 # --------------------------------------------------------------------------- #
@@ -538,9 +394,8 @@ def assignable_users(
     users = db.scalars(
         select(User).options(selectinload(User.employee)).where(User.status == "active").order_by(User.name)
     ).all()
-    memberships = db.scalars(select(CrmTeamMember)).all()
-    team_by_user = {row.user_id: row.team_id for row in memberships}
-    teams = {team.id: team.name for team in db.scalars(select(CrmTeam)).all()}
+    teams = {team.id: team.name for team in db.scalars(select(CrmTeam).where(CrmTeam.is_active.is_(True))).all()}
+    team_by_user = {row.id: team_for_user(db, row.id) for row in users}
     roles = {role.id: role for role in db.scalars(select(Role)).all()}
     crm_capable: dict[str, bool] = {}
     result = []

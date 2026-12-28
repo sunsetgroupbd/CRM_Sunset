@@ -505,8 +505,11 @@ def report_funnel(ctx: ReportContext) -> dict:
 def report_team(ctx: ReportContext) -> dict:
     db = ctx.db
     p = ctx.p
-    team_col = CrmLead.team_id
+    # Groups overlap (a G.L's group holds the T.L groups below it), so a lead counts in every
+    # group its SE belongs to. Leads whose SE is in no group show as "No team".
+    team_col = CrmTeamMember.team_id
     user_clause = [CrmLead.assigned_sr_id == p.user_id] if p.user_id else []
+    team_clause = [CrmTeamMember.team_id == p.team_id] if p.team_id else []
     lead_rows = db.execute(
         select(
             team_col,
@@ -517,7 +520,9 @@ def report_team(ctx: ReportContext) -> dict:
             func.sum(case((CrmLead.sold_at.is_not(None), 1), else_=0)),
             func.sum(case((or_(CrmLead.status == "converted", CrmLead.sold_at.is_not(None)), 1), else_=0)),
         )
-        .where(*ctx.lead_clauses(use_lead_date=True), *user_clause)
+        .select_from(CrmLead)
+        .outerjoin(CrmTeamMember, CrmTeamMember.user_id == CrmLead.assigned_sr_id)
+        .where(*ctx.lead_clauses(use_lead_date=True, team=False), *user_clause, *team_clause)
         .group_by(team_col, CrmLead.stage_id)
     ).all()
     activity_rows = db.execute(

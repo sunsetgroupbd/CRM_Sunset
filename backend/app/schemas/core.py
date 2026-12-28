@@ -159,8 +159,62 @@ class EmployeeOut(ORMModel):
     real_estate_experience_years: float | None = None
     sales_targets: list[SalesTargetOut] = []
     status: str
+    level: str = "employee"
+    gl_employee_id: str | None = None
+    co_employee_id: str | None = None
+    tl_employee_id: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+# --------------------------------------------------------------------------- #
+# People: one employee record plus its sign-in account
+# --------------------------------------------------------------------------- #
+class PersonPayload(EmployeePayload):
+    """Employee fields, the sales chain and the sign-in account in one form."""
+
+    employee_code: str | None = Field(default=None, max_length=30)
+    level: str = Field(default="employee", pattern="^(admin|gl|co|tl|employee)$")
+    gl_employee_id: str | None = None
+    co_employee_id: str | None = None
+    tl_employee_id: str | None = None
+    # Empty role: no sign-in account (only allowed while the person has none).
+    role_id: str | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=72)
+
+    @field_validator("employee_code")
+    @classmethod
+    def _strip_code(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        return value or None
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, value: str | None) -> str | None:
+        return password_within_bcrypt_limit(value) if value else value
+
+
+class PersonOut(EmployeeOut):
+    job_id: str
+    name: str
+    level_label: str
+    gl_name: str | None = None
+    co_name: str | None = None
+    tl_name: str | None = None
+    user_id: str | None = None
+    role_id: str | None = None
+    role_name: str | None = None
+    last_login_at: datetime | None = None
+
+
+class ChainPersonOut(BaseModel):
+    id: str
+    name: str
+    job_id: str
+    level: str
+    gl_employee_id: str | None = None
+    co_employee_id: str | None = None
+    tl_employee_id: str | None = None
 
 
 # --------------------------------------------------------------------------- #

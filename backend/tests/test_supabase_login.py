@@ -180,6 +180,34 @@ def test_first_sign_in_maps_supabase_role(client, fake_supabase):
     assert response.json()["user"]["role_name"] == "Team Leader"
 
 
+def test_first_sign_in_sets_designation_from_supabase_role_once(client, db, fake_supabase):
+    from app.models import CrmTeam
+
+    add, _ = fake_supabase
+    for job_id, email, role in (("20260013", "co13@example.com", "CO"), ("20260014", "gl14@example.com", "GL")):
+        account = _account(job_id, email)
+        account.role = role
+        add(account)
+        assert _login(client, job_id).status_code == 200
+    # An employee whose designation was already set keeps it.
+    db.add(Employee(employee_code="20260015", full_name="Set Before", status="active", level="tl"))
+    db.commit()
+    kept = _account("20260015", "set15@example.com")
+    kept.role = "EMPLOYEE"
+    add(kept)
+    assert _login(client, "20260015").status_code == 200
+
+    db.expire_all()
+    levels = {
+        row.employee_code: row.level
+        for row in db.scalars(select(Employee).where(Employee.employee_code.in_(["20260013", "20260014", "20260015"])))
+    }
+    assert levels == {"20260013": "co", "20260014": "gl", "20260015": "tl"}
+    # Each leader gets their group straight away.
+    leader = db.scalar(select(User).where(User.email == "co13@example.com"))
+    assert db.scalar(select(CrmTeam.is_active).where(CrmTeam.leader_user_id == leader.id)) is True
+
+
 def _import_accounts():
     accounts = []
     for job_id, email, role in [

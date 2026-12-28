@@ -329,10 +329,10 @@ def test_team_report(client, world):
     headers = _admin(client)
     data = _report(client, headers, "team")
     alpha = _row(data, "team", "Alpha")
-    assert (alpha["members"], alpha["leads"], alpha["sold"], alpha["follow_ups"], alpha["calls"], alpha["visits"]) == (2, 8, 1, 2, 4, 4)
-    assert alpha["conversion"] == 12.5
-    none = _row(data, "team", "No team")
-    assert (none["leads"], none["converted"], none["conversion"]) == (1, 1, 100.0)
+    # A lead counts in every group its SE is in: lead 10 has no team tag but its SE (se2) is in Alpha.
+    assert (alpha["members"], alpha["leads"], alpha["sold"], alpha["follow_ups"], alpha["calls"], alpha["visits"]) == (2, 9, 1, 2, 4, 4)
+    assert alpha["conversion"] == 22.2
+    assert all(row["team"] != "No team" for row in data["rows"])
     only = _report(client, headers, "team", team_id=world["team"].id)
     assert [row["team"] for row in only["rows"]] == ["Alpha"]
 

@@ -51,9 +51,9 @@ it deletes the database volume.
 
 - **Visibility is enforced in the backend.** Hiding a button is never the security. The lead scope is:
   - own = assigned SE or CR, or created by the user and unassigned;
-  - an active team leader also sees the team's leads;
+  - a G.L, C.O or T.L also sees the leads of everyone below them in the sales chain (see People below);
   - `view_all` sees everything.
-  - Reassigning (assign / transfer / shuffle, changing SR or CR) is only for active team leaders and `view_all`
+  - Reassigning (assign / transfer / shuffle, changing SR or CR) is only for G.L / C.O / T.L and `view_all`
     users (`require_reassign` in `crm/common.py`). Deleted leads stay visible to their assignee.
 - **Sessions:** `end_all_sessions` (`app/services/sessions.py`) revokes refresh tokens and bumps
   `users.token_version` (JWT claim `tv`). Call it whenever a password changes or a user is deactivated.
@@ -74,13 +74,26 @@ it deletes the database volume.
   `app/services/supabase_auth.py`. CRM passwords and password reset are then off. A Job ID with no CRM user gets
   one on first sign-in. Supabase `profiles.role` maps to the CRM role (`ROLE_BY_SUPABASE_ROLE` in
   `app/services/supabase_users.py`: ADMIN -> Admin, TL -> Team Leader, CR -> Customer Representative, EMPLOYEE and
-  CO -> Sales Executive). `python -m app.supabase_import [--apply]` adds every missing Supabase staff member at once
+  CO -> Sales Executive). A new user's designation also comes from it (`LEVEL_BY_SUPABASE_ROLE` in
+  `app/services/sales_chain.py`), only while their employee is still "Employee". `python -m app.supabase_import [--apply]` adds every missing Supabase staff member at once
   (dry run without `--apply`); it never changes existing users or imports teams. Supabase unreachable -> 503, no fallback. Roles, permissions and
   all data stay in the CRM database. `ADMIN_JOB_ID` moves the seeded admin from Job ID `ADMIN` to their Supabase
   Job ID. Unset `SUPABASE_DB_URL` -> CRM passwords (tests force it empty in `tests/conftest.py`).
 
 ## Other behaviour to know
 
+- **People (Settings -> People, `/settings/users`):** employees and users are one screen and one API
+  (`/people`, `app/api/v1/people.py`, permission `user_management`). A person is an employee; a role gives them a
+  sign-in account (name, email, status and branch are kept in step). `/settings/employees` redirects here.
+- **Sales chain:** designation on the employee: Admin, G.L > C.O > T.L > Employee (`employees.level`). Each person
+  may name anyone above their level (`gl_employee_id`, `co_employee_id`, `tl_employee_id`), all optional:
+  C.O -> G.L; T.L -> G.L, C.O; Employee -> G.L, C.O, T.L. Picking a T.L fills their C.O / G.L in the form.
+  A level change or deactivation drops links that no longer fit. Code: `app/services/sales_chain.py`.
+- **Groups replace teams:** `sync_groups` builds one `crm_teams` row per active G.L / C.O / T.L with a CRM user;
+  members = the leader + everyone below (directly or through someone in between). Called on every People / user /
+  employee save, Supabase user creation and the seed. Teams cannot be edited by hand. A lead's `team_id` is the
+  nearest group (own, then T.L, C.O, G.L); team filters use membership (`lead_in_team` in `crm/common.py`), so a
+  G.L's group finds the T.L groups' leads too. Migration `e8f9a0b1c2d3` turned old team leaders into T.L.
 - **My account:** every signed-in user can open `/account` from the profile menu to see their own details (read-only) and upload, change or remove their profile picture (`/auth/me/avatar`). No other account field can be edited by the user.
 - **Job ID:** users sign in with the Job ID of their linked employee (case-insensitive) plus password; email is not
   accepted. Every user keeps a linked employee. The seed creates one for any user without it: the admin gets
