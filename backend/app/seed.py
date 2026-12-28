@@ -9,7 +9,7 @@ is ever hardcoded in the repository.
 
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -74,6 +74,8 @@ ROLES = [
     ("CRM Admin", "crm_admin", "Manages CRM configuration, leads and CRM reports."),
     ("CRM User", "crm_user", "Works on assigned leads and follow-ups."),
     ("Sales Executive", "sales_executive", "Works on assigned leads and visits."),
+    ("Group Leader", "group_leader", "G.L: sees and assigns the leads of everyone below them."),
+    ("Coordinator", "coordinator", "C.O: sees and assigns the leads of everyone below them."),
     ("Team Leader", "team_leader", "Leads a CRM sales team and sees the team's leads."),
     ("Customer Representative", "customer_representative", "Handles assigned customer representation leads."),
 ]
@@ -151,6 +153,21 @@ MATRIX = {
         "crm_reports": VIEW,
     },
     "team_leader": {
+        "crm": EDIT,
+        "crm_config": VIEW,
+        "crm_reports": VIEW,
+        "crm_sold": EDIT,
+        "crm_import": EDIT,
+    },
+    # G.L and C.O start with the Team Leader's permissions; change them in Roles & Permissions.
+    "group_leader": {
+        "crm": EDIT,
+        "crm_config": VIEW,
+        "crm_reports": VIEW,
+        "crm_sold": EDIT,
+        "crm_import": EDIT,
+    },
+    "coordinator": {
         "crm": EDIT,
         "crm_config": VIEW,
         "crm_reports": VIEW,
@@ -422,7 +439,16 @@ def seed(db: Session | None = None) -> dict:
             groups_by_code[code] = group
 
         roles_by_slug: dict[str, Role] = {}
+        adopted: set[str] = set()
         for name, slug, description in ROLES:
+            # A role someone already added by hand with this name is kept as it is.
+            same_name = session.scalar(
+                select(Role).where(func.lower(Role.name) == name.lower(), Role.slug != slug)
+            )
+            if same_name is not None and session.scalar(select(Role.id).where(Role.slug == slug)) is None:
+                roles_by_slug[slug] = same_name
+                adopted.add(slug)
+                continue
             role = _get_or_create(
                 session,
                 Role,
@@ -432,6 +458,8 @@ def seed(db: Session | None = None) -> dict:
             roles_by_slug[slug] = role
 
         for slug, matrix in MATRIX.items():
+            if slug in adopted:
+                continue
             role = roles_by_slug[slug]
             # Add only the missing (role, group) rows so permissions edited in the
             # Roles screen are never overwritten, but new groups reach old roles.

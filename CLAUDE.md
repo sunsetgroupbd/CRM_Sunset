@@ -59,8 +59,9 @@ it deletes the database volume.
   `users.token_version` (JWT claim `tv`). Call it whenever a password changes or a user is deactivated.
 - **Permission matrix:** View All / View / Edit / Delete per permission group. The CRM groups are `crm`, `crm_config`,
   `crm_reports`, `crm_sold`, `crm_import`, `crm_facebook`.
-- **Roles:** exactly 7, from the owner's document: Super Admin, Admin, CRM Admin, CRM User, Sales Executive,
-  Team Leader, Customer Representative.
+- **Roles:** 9: the 7 from the owner's document (Super Admin, Admin, CRM Admin, CRM User, Sales Executive,
+  Team Leader, Customer Representative) plus Group Leader and Coordinator (owner, 2026-12-28; same starting
+  permissions as Team Leader). Leads visibility comes from the designation chain, not the role name.
 - **SMS and Facebook:** both stay "Not connected yet" until the owner provides credentials. Never fake a sent
   SMS or a received Facebook lead.
 - **No demo data.** No demo users, sample projects or campaigns, DEMO labels or "Coming soon" pages.
@@ -73,8 +74,8 @@ it deletes the database volume.
   (`public.profiles.employee_id` -> `auth.users.encrypted_password`, bcrypt), read-only, in
   `app/services/supabase_auth.py`. CRM passwords and password reset are then off. A Job ID with no CRM user gets
   one on first sign-in. Supabase `profiles.role` maps to the CRM role (`ROLE_BY_SUPABASE_ROLE` in
-  `app/services/supabase_users.py`: ADMIN -> Admin, TL -> Team Leader, CR -> Customer Representative, EMPLOYEE and
-  CO -> Sales Executive). A new user's designation also comes from it (`LEVEL_BY_SUPABASE_ROLE` in
+  `app/services/supabase_users.py`: ADMIN -> Admin, GL -> Group Leader, CO -> Coordinator, TL -> Team Leader,
+  CR -> Customer Representative, EMPLOYEE -> Sales Executive). A new user's designation also comes from it (`LEVEL_BY_SUPABASE_ROLE` in
   `app/services/sales_chain.py`), only while their employee is still "Employee". `python -m app.supabase_import [--apply]` adds every missing Supabase staff member at once
   (dry run without `--apply`); it never changes existing users or imports teams. Supabase unreachable -> 503, no fallback. Roles, permissions and
   all data stay in the CRM database. `ADMIN_JOB_ID` moves the seeded admin from Job ID `ADMIN` to their Supabase

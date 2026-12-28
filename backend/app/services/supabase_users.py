@@ -16,10 +16,11 @@ from app.services.supabase_auth import SupabaseAccount
 # Supabase profiles.role -> CRM role slug. Anything else gets the lowest role.
 ROLE_BY_SUPABASE_ROLE = {
     "ADMIN": "admin",
+    "GL": "group_leader",
+    "CO": "coordinator",
     "TL": "team_leader",
     "CR": "customer_representative",
     "EMPLOYEE": "sales_executive",
-    "CO": "sales_executive",
 }
 DEFAULT_ROLE = "customer_representative"
 

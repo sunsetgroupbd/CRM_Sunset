@@ -16,7 +16,7 @@ from app.models import (
 
 
 def test_seed_data_is_present(db):
-    assert db.scalar(select(func.count(Role.id))) == 7
+    assert db.scalar(select(func.count(Role.id))) == 9
     assert db.scalar(select(func.count(PermissionGroup.id))) == 15
     assert db.scalar(select(func.count(Module.id))) == 2
     assert db.scalar(select(func.count(DocumentSequence.id))) == 2

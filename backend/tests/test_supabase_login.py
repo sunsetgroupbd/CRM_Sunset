@@ -253,7 +253,7 @@ def test_import_command_dry_run_then_apply(db, monkeypatch, capsys):
     assert roles == {
         "20260020": "admin",
         "20260021": "team_leader",
-        "20260022": "sales_executive",
+        "20260022": "coordinator",
         "20260023": "sales_executive",
         "20260024": "customer_representative",
     }
