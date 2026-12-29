@@ -295,11 +295,11 @@ function AssignBoard() {
   return (
     <>
       <PageHeader
-        title="Assign"
+        title="Dynamic Assign"
         breadcrumb={[
           { label: "Settings", href: "/settings" },
           { label: "People", href: "/settings/users" },
-          { label: "Assign" },
+          { label: "Dynamic Assign" },
         ]}
         actions={
           <Link

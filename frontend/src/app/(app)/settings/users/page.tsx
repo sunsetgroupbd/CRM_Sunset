@@ -263,7 +263,7 @@ export default function PeoplePage() {
             href="/settings/users/assign"
             className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-ink shadow-sm hover:bg-background"
           >
-            Assign
+            Dynamic Assign
           </Link>
         }
         mapRowToForm={toForm}

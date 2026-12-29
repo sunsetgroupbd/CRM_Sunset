@@ -90,7 +90,7 @@ it deletes the database volume.
   may name anyone above their level (`gl_employee_id`, `co_employee_id`, `tl_employee_id`), all optional:
   C.O -> G.L; T.L -> G.L, C.O; Employee -> G.L, C.O, T.L. Picking a T.L fills their C.O / G.L in the form.
   A level change or deactivation drops links that no longer fit. Code: `app/services/sales_chain.py`.
-- **Assign page (People -> Assign, `/settings/users/assign`):** drag a person onto a G.L / C.O / T.L (or tap the
+- **Dynamic Assign page (People -> Dynamic Assign, `/settings/users/assign`):** drag a person onto a G.L / C.O / T.L (or tap the
   person, then "Assign here" on touch). `GET /people/board`, `PUT /people/{id}/chain` set only the links; the person
   gets the leader plus the leader's own links, and `cascade_down` makes everyone below them follow. The manual form
   (`PUT /people/{id}`) does not cascade.
