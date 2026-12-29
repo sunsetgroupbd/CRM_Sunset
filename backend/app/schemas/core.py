@@ -207,6 +207,23 @@ class PersonOut(EmployeeOut):
     last_login_at: datetime | None = None
 
 
+class BoardPersonOut(BaseModel):
+    id: str
+    name: str
+    job_id: str
+    level: str
+    gl_employee_id: str | None = None
+    co_employee_id: str | None = None
+    tl_employee_id: str | None = None
+    has_login: bool = False
+
+
+class ChainUpdate(BaseModel):
+    gl_employee_id: str | None = None
+    co_employee_id: str | None = None
+    tl_employee_id: str | None = None
+
+
 class ChainPersonOut(BaseModel):
     id: str
     name: str

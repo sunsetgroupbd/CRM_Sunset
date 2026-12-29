@@ -20,13 +20,21 @@ from app.core.permissions import can_view_all
 from app.core.security import generate_opaque_token, hash_password
 from app.models import Branch, Department, Designation, Employee, Role, User
 from app.schemas.common import Page
-from app.schemas.core import ChainPersonOut, MessageResponse, PersonOut, PersonPayload
+from app.schemas.core import (
+    BoardPersonOut,
+    ChainPersonOut,
+    ChainUpdate,
+    MessageResponse,
+    PersonOut,
+    PersonPayload,
+)
 from app.services import supabase_auth
 from app.services.employees import find_employee_by_code, next_employee_code
 from app.services.sales_chain import (
     LEADER_LEVELS,
     LEVEL_LABELS,
     apply_chain,
+    cascade_down,
     clear_broken_links,
     sync_groups,
     validate_chain,
@@ -224,6 +232,74 @@ def chain_people(
         )
         for row in rows
     ]
+
+
+@router.get("/board", response_model=list[BoardPersonOut])
+def chain_board(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission(GROUP, "view")),
+):
+    """Every active person except Admins, with their links, for the drag-and-drop Assign page."""
+    rows = db.scalars(
+        select(Employee).where(Employee.status == "active", Employee.level != "admin").order_by(Employee.full_name)
+    ).all()
+    with_login = set(
+        db.scalars(select(User.employee_id).where(User.employee_id.is_not(None), User.status == "active")).all()
+    )
+    return [
+        BoardPersonOut(
+            id=row.id,
+            name=row.full_name,
+            job_id=row.employee_code,
+            level=row.level,
+            gl_employee_id=row.gl_employee_id,
+            co_employee_id=row.co_employee_id,
+            tl_employee_id=row.tl_employee_id,
+            has_login=row.id in with_login,
+        )
+        for row in rows
+    ]
+
+
+@router.put("/{employee_id}/chain")
+def move_person(
+    employee_id: str,
+    payload: ChainUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission(GROUP, "edit")),
+):
+    """Set only the G.L / C.O / T.L of one person (the Assign page). Everyone below them follows."""
+    employee = _get_employee(db, employee_id)
+    if employee.status != "active":
+        raise AppError(422, "This person is inactive.", "inactive_person")
+    links = validate_chain(
+        db,
+        employee.id,
+        employee.level,
+        {"gl": payload.gl_employee_id, "co": payload.co_employee_id, "tl": payload.tl_employee_id},
+    )
+    old = {slot: getattr(employee, f"{slot}_employee_id") for slot in ("gl", "co", "tl")}
+    apply_chain(employee, employee.level, links)
+    employee.updated_by = actor.id
+    followed = cascade_down(db, employee)
+    sync_groups(db)
+    record_audit(
+        db,
+        actor.id,
+        "assign_chain",
+        "person",
+        employee.id,
+        old_values=old,
+        new_values={**links, "people_below_moved": len(followed)},
+        request=request,
+    )
+    db.commit()
+    return {
+        "message": f"{employee.full_name} saved."
+        + (f" {len(followed)} people under them moved too." if followed else ""),
+        "moved_below": len(followed),
+    }
 
 
 @router.post("", response_model=PersonOut, status_code=201)

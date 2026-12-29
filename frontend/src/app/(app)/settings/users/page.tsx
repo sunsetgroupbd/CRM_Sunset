@@ -258,6 +258,14 @@ export default function PeoplePage() {
         rowLabel={(row) => row.full_name}
         defaultSort="full_name"
         defaultOrder="asc"
+        headerActions={
+          <Link
+            href="/settings/users/assign"
+            className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-ink shadow-sm hover:bg-background"
+          >
+            Assign
+          </Link>
+        }
         mapRowToForm={toForm}
         mapFormToPayload={toPayload}
         minWidthClass="min-w-[1000px]"

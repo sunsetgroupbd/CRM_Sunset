@@ -86,6 +86,30 @@ def clear_broken_links(db: Session, employee: Employee) -> int:
     return cleared
 
 
+def cascade_down(db: Session, employee: Employee) -> set[str]:
+    """Everyone below ``employee`` follows it: they take its links above its own level
+    (a T.L's C.O and G.L, a C.O's G.L). Returns the ids of the people that changed."""
+    changed: set[str] = set()
+
+    def walk(head: Employee, seen: set[str]) -> None:
+        if head.level not in LEADER_LEVELS or head.id in seen:
+            return
+        seen.add(head.id)
+        above = SLOTS[: SLOTS.index(head.level)]
+        column = getattr(Employee, slot_column(head.level))
+        for other in db.scalars(select(Employee).where(column == head.id, Employee.id != head.id)).all():
+            for slot in above:
+                value = getattr(head, slot_column(slot))
+                if getattr(other, slot_column(slot)) != value:
+                    setattr(other, slot_column(slot), value)
+                    changed.add(other.id)
+            walk(other, seen)
+
+    walk(employee, set())
+    db.flush()
+    return changed
+
+
 def level_for_supabase_role(role: str | None) -> str:
     return LEVEL_BY_SUPABASE_ROLE.get((role or "").strip().upper(), "employee")
 

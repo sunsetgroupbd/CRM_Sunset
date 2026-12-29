@@ -156,6 +156,47 @@ def test_level_change_and_deactivation_clear_links_and_groups(client, db):
     assert refused.status_code in (401, 403)
 
 
+def test_assign_board_moves_people_and_their_team_follows(client, db):
+    admin = auth_headers(login(client))
+    gl1 = _person(client, admin, "Glen One", "gl")
+    gl2 = _person(client, admin, "Gwen Two", "gl")
+    co1 = _person(client, admin, "Cody One", "co", gl_employee_id=gl1["id"])
+    co2 = _person(client, admin, "Cara Two", "co", gl_employee_id=gl2["id"])
+    tl = _person(client, admin, "Toby Lead", "tl", co_employee_id=co1["id"], gl_employee_id=gl1["id"])
+    emp = _person(client, admin, "Ella Emp", role=None)
+
+    board = {row["id"]: row for row in client.get(f"{API}/people/board", headers=admin).json()}
+    assert board[emp["id"]]["has_login"] is False and board[tl["id"]]["has_login"] is True
+    assert all(row["level"] != "admin" for row in board.values())
+
+    def move(person, **links):
+        return client.put(f"{API}/people/{person['id']}/chain", headers=admin, json=links)
+
+    # Drop the employee on the T.L: T.L plus the T.L's C.O and G.L.
+    ok = move(emp, tl_employee_id=tl["id"], co_employee_id=co1["id"], gl_employee_id=gl1["id"])
+    assert ok.status_code == 200, ok.text
+    # Move the T.L under the other C.O: the employee follows.
+    moved = move(tl, co_employee_id=co2["id"], gl_employee_id=gl2["id"])
+    assert moved.status_code == 200 and moved.json()["moved_below"] == 1
+    db.expire_all()
+    row = db.get(Employee, emp["id"])
+    assert (row.tl_employee_id, row.co_employee_id, row.gl_employee_id) == (tl["id"], co2["id"], gl2["id"])
+    # Move the C.O to the first G.L: the T.L and the employee follow.
+    assert move(co2, gl_employee_id=gl1["id"]).json()["moved_below"] == 2
+    db.expire_all()
+    assert db.get(Employee, emp["id"]).gl_employee_id == gl1["id"]
+    assert db.get(Employee, tl["id"]).gl_employee_id == gl1["id"]
+
+    # A leader can only go under someone above their level.
+    assert move(tl, co_employee_id=emp["id"]).status_code == 422
+    assert move(co1, tl_employee_id=tl["id"]).status_code == 422
+    # Clearing every link takes them off the tree; the people below keep their T.L.
+    assert move(tl).status_code == 200
+    db.expire_all()
+    assert db.get(Employee, emp["id"]).tl_employee_id == tl["id"]
+    assert db.get(Employee, emp["id"]).co_employee_id is None
+
+
 def test_people_form_rules(client, db):
     admin = auth_headers(login(client))
     person = _person(client, admin, "Rita Rules")
