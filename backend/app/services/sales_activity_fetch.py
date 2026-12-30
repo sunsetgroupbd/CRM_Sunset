@@ -307,7 +307,7 @@ def upsert_activity(db: Session, kind: str, raws: list[Any]) -> dict[str, Any]:
         row = db.scalar(
             select(CrmSalesActivity).where(CrmSalesActivity.kind == kind, CrmSalesActivity.external_id == data["external_id"])
         )
-        if row is not None and row.raw == raw:
+        if row is not None and (row.removed_at is not None or row.raw == raw):
             counts["skipped"] += 1
             continue
         if (
@@ -337,7 +337,7 @@ def reparse_all(db: Session) -> int:
     """Re-read every stored row from its raw copy (after changing ``FIELDS``). Commits."""
     lookup = _Lookup(db)
     count = 0
-    for row in db.scalars(select(CrmSalesActivity)).all():
+    for row in db.scalars(select(CrmSalesActivity).where(CrmSalesActivity.removed_at.is_(None))).all():
         if isinstance(row.raw, dict):
             _apply(row, parse(row.kind, row.raw), row.raw, lookup)
             count += 1

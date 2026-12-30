@@ -1,12 +1,14 @@
 "use client";
 
-import { Filter, RefreshCw } from "lucide-react";
+import { Filter, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
 import { PermissionGate } from "@/components/auth/PermissionGate";
 import { useAssignableUsers } from "@/components/crm/useCrmData";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type DataColumn } from "@/components/ui/DataTable";
 import { DateInput } from "@/components/ui/DateInput";
 import { FilterDrawer } from "@/components/ui/FilterDrawer";
@@ -14,6 +16,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Tabs } from "@/components/ui/Tabs";
+import { useToast } from "@/components/ui/Toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber, formatUtcDateTime, titleCase } from "@/lib/format";
@@ -104,6 +107,13 @@ function FetchStatusLine({ status }: { status: CrmSalesActivityFetchStatus }) {
 
 function SalesActivityView() {
   const { users } = useAssignableUsers();
+  const { can } = useAuth();
+  const toast = useToast();
+  const canDelete = can("crm", "delete");
+  const [selected, setSelected] = useState<string[]>([]);
+  // Row ids waiting for confirmation, or "all" for everything matching the filters.
+  const [deleteTarget, setDeleteTarget] = useState<string[] | "all" | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [kind, setKind] = useState<Kind>("dial");
   const [rows, setRows] = useState<CrmSalesActivity[]>([]);
   const [summary, setSummary] = useState<CrmSalesActivityPage["summary"] | null>(null);
@@ -119,15 +129,21 @@ function SalesActivityView() {
   const [fetchStatus, setFetchStatus] = useState<CrmSalesActivityFetchStatus | null>(null);
   const [fetching, setFetching] = useState(false);
 
+  const filterQuery = useCallback(() => {
+    const query: Record<string, string> = {};
+    for (const [key, value] of Object.entries(applied)) {
+      if (value && !(key === "connected" && kind !== "dial")) query[key] = value;
+    }
+    if (search.trim()) query.search = search.trim();
+    return query;
+  }, [applied, kind, search]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setSelected([]);
     try {
-      const query: Record<string, string | number> = { kind, page, page_size: pageSize };
-      for (const [key, value] of Object.entries(applied)) {
-        if (value && !(key === "connected" && kind !== "dial")) query[key] = value;
-      }
-      if (search.trim()) query.search = search.trim();
+      const query = { kind, page, page_size: pageSize, ...filterQuery() };
       const data = await api.get<CrmSalesActivityPage>("/crm/sales-activity", query);
       setRows(data.items);
       setTotal(data.total);
@@ -137,7 +153,7 @@ function SalesActivityView() {
     } finally {
       setLoading(false);
     }
-  }, [applied, kind, page, pageSize, search]);
+  }, [filterQuery, kind, page, pageSize]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
@@ -161,6 +177,25 @@ function SalesActivityView() {
       setFetching(false);
     }
     await load();
+  }
+
+  async function remove() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const body = deleteTarget === "all" ? { kind, all: true, ...filterQuery() } : { kind, ids: deleteTarget };
+      const { deleted } = await api.post<{ deleted: number }>("/crm/sales-activity/delete", body);
+      toast.success(`${formatNumber(deleted)} deleted.`);
+      setDeleteTarget(null);
+      // Stay in range when the last rows of a page are removed.
+      const lastPage = Math.max(1, Math.ceil((total - deleted) / pageSize));
+      if (page > lastPage) setPage(lastPage);
+      else await load();
+    } catch (caught) {
+      toast.error(caught instanceof ApiError ? caught.message : "It could not be deleted.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const filterKeys = (Object.keys(applied) as (keyof Filters)[]).filter((key) => key !== "connected" || kind === "dial");
@@ -256,6 +291,31 @@ function SalesActivityView() {
           byAdmin,
           note,
         ];
+
+  const pageIds = rows.map((row) => row.id);
+  const allOnPage = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  if (canDelete) {
+    columns.unshift({
+      key: "select",
+      header: "",
+      className: "w-11 !px-1",
+      headerClassName: "w-11 !px-1",
+      render: (row) => (
+        <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-accent"
+            aria-label={`Select ${row.customer_name ?? row.customer_mobile ?? "row"}`}
+            checked={selected.includes(row.id)}
+            onChange={(event) =>
+              setSelected((current) => (event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id)))
+            }
+          />
+        </label>
+      ),
+    });
+  }
+  const deleteCount = deleteTarget === "all" ? total : (deleteTarget?.length ?? 0);
 
   const chips =
     summary && kind === "dial"
@@ -382,8 +442,41 @@ function SalesActivityView() {
           setPage(1);
         }}
         searchPlaceholder="Search lead, mobile, code or employee"
+        toolbarExtra={
+          canDelete && !loading && rows.length > 0 ? (
+            <>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 px-1 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-accent"
+                  checked={allOnPage}
+                  onChange={() => setSelected(allOnPage ? [] : pageIds)}
+                />
+                Select page
+              </label>
+              {selected.length > 0 ? (
+                <Button variant="danger" leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={() => setDeleteTarget(selected)}>
+                  Delete selected ({selected.length})
+                </Button>
+              ) : (
+                <Button variant="secondary" leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={() => setDeleteTarget("all")}>
+                  Delete all ({formatNumber(total)})
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
         emptyTitle={kind === "dial" ? "No dials found" : kind === "junk" ? "No junk leads found" : "No lead exchanges found"}
         minWidthClass="min-w-[900px]"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Delete ${formatNumber(deleteCount)} ${KIND_WORDS[kind]}?`}
+        message="This cannot be undone. They will not be fetched again."
+        loading={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void remove()}
       />
 
       <FilterDrawer

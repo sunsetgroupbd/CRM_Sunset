@@ -55,6 +55,7 @@ docker compose exec backend python -c "from app.core.database import SessionLoca
 ## Saving and visibility
 
 - Upserted by (kind, id): a row sent again unchanged is skipped; a changed row updates; `deleted: true` hides.
+- A row deleted in the CRM is emptied and hidden for good: later fetches skip it. Nothing changes on the Dashboard.
 - Linked to the CRM lead by `crm_lead_id`, lead code, or mobile; employees by Job ID.
 - Visible like leads: your own rows (you dialled, received or gave the lead), your team's if you lead an
   active team, rows on leads you can see, or everything with CRM View All.
@@ -64,4 +65,6 @@ docker compose exec backend python -c "from app.core.database import SessionLoca
 - `GET /api/v1/crm/sales-activity?kind=dial|exchange|junk` with `date_from`, `date_to`, `job_id`,
   `connected` (dials), `search`, `page`, `page_size`. Returns items plus
   `summary` (`total`, `connected`, `not_connected`).
+- `POST /api/v1/crm/sales-activity/delete` (CRM Delete permission): `{"kind", "ids": [...]}` (up to 200), or
+  `{"kind", "all": true}` with the list filters.
 - `GET /api/v1/crm/sales-activity/fetch-status`; `POST /api/v1/crm/sales-activity/fetch` (fetch now).

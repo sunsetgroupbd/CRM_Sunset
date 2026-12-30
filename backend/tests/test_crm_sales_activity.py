@@ -134,3 +134,30 @@ def test_not_configured_and_errors(client, db, monkeypatch, dashboard):
     dashboard["dial"] = [{"duration_sec": 5}]  # no id
     result = sales_activity_fetch.fetch_activity(db, trigger="schedule")
     assert result["status"] == "ok" and result["result"]["dial"]["error_count"] == 1
+
+
+def test_delete_stays_deleted(client, db, dashboard):
+    admin = auth_headers(login(client))
+    create_user_with_permissions(db, "se@example.com", "Sales One", CRM_EDIT)
+    dashboard["dial"] = [
+        {"id": f"d{n}", "mobile": "01799999999", "dialed_at": f"2026-12-25T1{n}:00:00+06:00", "duration_sec": n}
+        for n in range(3)
+    ]
+    sales_activity_fetch.fetch_activity(db, trigger="schedule")
+    rows = client.get(LIST, headers=admin, params={"kind": "dial"}).json()["items"]
+    one = {"kind": "dial", "ids": [rows[0]["id"]]}
+
+    se_headers = auth_headers(login(client, "se@example.com", "TestPass123"))
+    assert client.post(f"{LIST}/delete", headers=se_headers, json=one).status_code == 403
+    assert client.post(f"{LIST}/delete", headers=admin, json={"kind": "dial"}).status_code == 422
+
+    assert client.post(f"{LIST}/delete", headers=admin, json=one).json() == {"deleted": 1}
+    assert client.get(LIST, headers=admin, params={"kind": "dial"}).json()["total"] == 2
+    everything = {"kind": "dial", "all": True, "connected": True}
+    assert client.post(f"{LIST}/delete", headers=admin, json=everything).json() == {"deleted": 1}
+
+    # The Dashboard sends them again (also changed): deleted rows do not come back.
+    dashboard["dial"] = [{**row, "note": "again"} for row in dashboard["dial"]]
+    sales_activity_fetch.fetch_activity(db, trigger="schedule")
+    sales_activity_fetch.reparse_all(db)
+    assert client.get(LIST, headers=admin, params={"kind": "dial"}).json()["total"] == 1

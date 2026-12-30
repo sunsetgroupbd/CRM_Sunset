@@ -566,6 +566,8 @@ class CrmSalesActivity(Base):
     raw: Mapped[dict | None] = mapped_column(JSON)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     source_updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Deleted by a CRM user. The row is kept, emptied, so a later fetch does not bring it back.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, onupdate=now_utc, nullable=False)
 

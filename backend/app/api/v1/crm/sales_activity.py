@@ -4,6 +4,8 @@
   (you dialled, received or gave the lead), your team's when you lead an active team, rows on
   leads you can see, or all with View All.
 * ``GET /crm/sales-activity/fetch-status`` and ``POST /crm/sales-activity/fetch`` (Refresh).
+* ``POST /crm/sales-activity/delete`` (CRM delete permission): the picked rows, or every row
+  matching the filters. Deleted rows are not imported again.
 
 Rows are pulled by ``app/services/sales_activity_fetch.py``.
 """
@@ -12,14 +14,16 @@ from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
 from app.api.utils import count_query, page_dict
 from app.api.v1.crm.common import lead_team_ids, scoped_lead_ids, team_member_ids
+from app.core.audit import record_audit
 from app.core.clock import utc_bounds_for_local_dates
-from app.core.database import get_db
+from app.core.database import get_db, now_utc
 from app.core.permissions import can_view_all
 from app.models import CrmLead, CrmSalesActivity, User
 
@@ -89,19 +93,16 @@ def fetch_sales_activity_now(
     return sales_activity_fetch.fetch_activity(db, trigger="manual", actor_id=user.id)
 
 
-@router.get("/sales-activity")
-def list_sales_activity(
-    kind: Kind = Query("dial"),
-    page: int = Query(1, ge=1, le=100_000),
-    page_size: int = Query(25, ge=1, le=200),
-    date_from: date | None = None,
-    date_to: date | None = None,
-    job_id: str | None = Query(default=None, max_length=30, description="Employee Job ID (not case-sensitive)."),
-    connected: bool | None = None,
-    search: str | None = Query(default=None, max_length=100),
-    db: Session = Depends(get_db),
-    user: User = Depends(require_permission(GROUP, "view")),
-):
+def _filtered(
+    db: Session,
+    user: User,
+    kind: str,
+    date_from: date | None,
+    date_to: date | None,
+    job_id: str | None,
+    search: str | None,
+) -> Any:
+    """The rows of one tab the user can see, without the connected filter."""
     stmt = activity_scope(
         select(CrmSalesActivity).where(CrmSalesActivity.kind == kind, CrmSalesActivity.is_deleted.is_(False)), db, user
     )
@@ -134,6 +135,23 @@ def list_sales_activity(
                 CrmSalesActivity.by_name.ilike(term),
             )
         )
+    return stmt
+
+
+@router.get("/sales-activity")
+def list_sales_activity(
+    kind: Kind = Query("dial"),
+    page: int = Query(1, ge=1, le=100_000),
+    page_size: int = Query(25, ge=1, le=200),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    job_id: str | None = Query(default=None, max_length=30, description="Employee Job ID (not case-sensitive)."),
+    connected: bool | None = None,
+    search: str | None = Query(default=None, max_length=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(GROUP, "view")),
+):
+    stmt = _filtered(db, user, kind, date_from, date_to, job_id, search)
 
     # Summary ignores the connected filter so the chips always show both counts.
     total_all, connected_count, not_connected_count = db.execute(
@@ -161,3 +179,50 @@ def list_sales_activity(
     names = dict(db.execute(select(User.id, User.name).where(User.id.in_(user_ids))).all()) if user_ids else {}
     items = [_payload(row, leads.get(row.lead_id or ""), names) for row in rows]
     return {**page_dict(items, total, page, page_size), "summary": summary}
+
+
+class SalesActivityDelete(BaseModel):
+    """Either ``ids``, or ``all`` for every row matching the filters."""
+
+    kind: Kind
+    ids: list[str] | None = Field(default=None, min_length=1, max_length=200)
+    all: bool = False
+    date_from: date | None = None
+    date_to: date | None = None
+    job_id: str | None = Field(default=None, max_length=30)
+    connected: bool | None = None
+    search: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def one_target(self) -> "SalesActivityDelete":
+        if self.all == (self.ids is not None):
+            raise ValueError("Send either ids or all.")
+        return self
+
+
+@router.post("/sales-activity/delete")
+def delete_sales_activity(
+    payload: SalesActivityDelete,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(GROUP, "delete")),
+):
+    if payload.ids is not None:
+        stmt = _filtered(db, user, payload.kind, None, None, None, None).where(CrmSalesActivity.id.in_(payload.ids))
+    else:
+        stmt = _filtered(db, user, payload.kind, payload.date_from, payload.date_to, payload.job_id, payload.search)
+        if payload.connected is not None:
+            stmt = stmt.where(CrmSalesActivity.connected.is_(payload.connected))
+    now = now_utc()
+    rows = list(db.scalars(stmt).all())
+    for row in rows:
+        row.removed_at = now
+        row.is_deleted = True
+        row.lead_id = row.lead_code = row.customer_name = row.customer_mobile = None
+        row.note = row.raw = None
+    if rows:
+        record_audit(
+            db, user.id, "sales_activity_delete", "crm_sales_activity", None,
+            new_values=payload.model_dump(mode="json", exclude_none=True, exclude={"ids"}) | {"deleted": len(rows)},
+        )
+    db.commit()
+    return {"deleted": len(rows)}
