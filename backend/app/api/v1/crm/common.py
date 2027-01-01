@@ -534,7 +534,9 @@ def apply_lead_filters(stmt: Any, filters: LeadFilters, db: Session) -> Any:
         stmt = stmt.where(CrmLead.lead_source_id == f.source_id)
     if f.campaign_id:
         stmt = stmt.where(CrmLead.campaign_id == f.campaign_id)
-    if f.sr_id:
+    if f.sr_id == "any":
+        stmt = stmt.where(CrmLead.assigned_sr_id.is_not(None))
+    elif f.sr_id:
         stmt = stmt.where(CrmLead.assigned_sr_id == f.sr_id)
     if f.cr_id:
         stmt = stmt.where(CrmLead.assigned_cr_id == f.cr_id)

@@ -704,3 +704,14 @@ def test_assigned_leads_feed_follows_lead_scope(client, db):
     response = client.get("/api/v1/crm/leads/assigned", headers=rep_headers)
     assert response.status_code == 200, response.text
     assert [item["id"] for item in response.json()["items"]] == [own["id"]]
+
+
+def test_sr_filter_any_lists_only_assigned_leads(client, db):
+    headers = auth_headers(login(client))
+    rep = _create_seeded_role_user(db, "any.filter.rep@example.com", "Any Rep", "sales_executive")
+    assigned = _create_lead(client, headers, name="Any Assigned", mobile="01770000421", assigned_sr_id=rep.id)
+    _create_lead(client, headers, name="Any Unassigned", mobile="01770000422")
+
+    response = client.get("/api/v1/crm/leads", headers=headers, params={"sr_id": "any"})
+    assert response.status_code == 200, response.text
+    assert [item["id"] for item in response.json()["items"]] == [assigned["id"]]

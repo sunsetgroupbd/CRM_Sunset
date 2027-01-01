@@ -727,7 +727,7 @@ function LeadsWorkspace() {
           <Select label="Source" value={draft.source_id} onChange={(event) => setDraft({ ...draft, source_id: event.target.value })} options={toOptions(lookups["lead-sources"], "Any source")} />
           <Select label="Campaign" value={draft.campaign_id} onChange={(event) => setDraft({ ...draft, campaign_id: event.target.value })} options={toOptions(lookups.campaigns, "Any campaign")} />
           <Select label="Category" value={draft.category_id} onChange={(event) => setDraft({ ...draft, category_id: event.target.value })} options={toOptions(lookups["lead-categories"], "Any category")} />
-          <Select label="Sales Executive (SE)" value={draft.sr_id} onChange={(event) => setDraft({ ...draft, sr_id: event.target.value })} options={userOptions(users, "Anyone")} />
+          <Select label="Sales Executive (SE)" value={draft.sr_id} onChange={(event) => setDraft({ ...draft, sr_id: event.target.value })} options={[{ value: "", label: "Anyone" }, { value: "any", label: "All assigned" }, ...userOptions(users).slice(1)]} />
           <Select label="Customer representative (CR)" value={draft.cr_id} onChange={(event) => setDraft({ ...draft, cr_id: event.target.value })} options={userOptions(users, "Anyone")} />
           <Select label="Team" value={draft.team_id} onChange={(event) => setDraft({ ...draft, team_id: event.target.value })} options={[{ value: "", label: "Any team" }, ...teams.map((team) => ({ value: team.id, label: team.name }))]} />
           <Select label="Area" value={draft.area_id} onChange={(event) => setDraft({ ...draft, area_id: event.target.value })} options={toOptions(lookups.areas, "Any area")} />
@@ -1112,6 +1112,7 @@ function filterValueLabel(
   if (key === "date_from" || key === "date_to") return formatDate(value);
   if (key === "lead_type") return LEAD_TYPE_LABELS[value] ?? titleCase(value);
   if (key === "status" || key === "occasion") return titleCase(value);
+  if (key === "sr_id" && value === "any") return "All assigned";
   if (key === "sr_id" || key === "cr_id" || key === "creator_id") return users.find((person) => person.id === value)?.name ?? "Selected user";
   if (key === "team_id") return teams.find((team) => team.id === value)?.name ?? "Selected team";
   if (key === "stage_id" && value === "none") return "No stage";
