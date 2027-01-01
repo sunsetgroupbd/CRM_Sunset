@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.crm import (
     analytics,
+    assistant,
     call_sync,
     config,
     customers,
@@ -32,3 +33,4 @@ crm_router.include_router(facebook.router)
 crm_router.include_router(reports.router)
 crm_router.include_router(analytics.router)
 crm_router.include_router(workload.router)
+crm_router.include_router(assistant.router)

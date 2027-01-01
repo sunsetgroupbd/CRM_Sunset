@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     # The first pull reads every meeting dated from this day on.
     call_dashboard_history_from: date = date(2024, 1, 1)
 
+    # Staff assistant (Claude). Off ("not connected yet") until ANTHROPIC_API_KEY is set.
+    anthropic_api_key: str | None = None
+    assistant_model: str = "claude-opus-5-6"
+    assistant_daily_limit: int = 100  # questions per person per day
+
     # Swagger UI / ReDoc under /api/v1. Development shows them by default; production
     # shows them when API_DOCS_ENABLED=true. Setting both credentials protects the docs
     # paths with HTTP Basic auth; leaving them blank makes the docs public.
