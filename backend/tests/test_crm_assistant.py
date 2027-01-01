@@ -3,7 +3,10 @@
 import json
 from types import SimpleNamespace
 
+from sqlalchemy import select
+
 from app.core.config import settings
+from app.models import User
 from app.services import assistant
 from tests.conftest import auth_headers, create_user_with_permissions, login
 
@@ -68,7 +71,7 @@ def test_tools_only_see_the_users_leads_and_daily_limit(client, db, monkeypatch)
     headers = auth_headers(login(client, mine.email, "TestPass123"))
     response = client.post(CHAT, headers=headers, json=QUESTION)
     assert response.status_code == 200, response.text
-    assert response.json() == {"reply": "Done"}
+    assert response.json() == {"reply": "Done", "actions": []}
 
     results = sent[1]["messages"][-1]["content"]
     search, detail, counts, follow, bad = results
@@ -80,3 +83,71 @@ def test_tools_only_see_the_users_leads_and_daily_limit(client, db, monkeypatch)
     assert "Bot Hidden" not in json.dumps(results)
 
     assert client.post(CHAT, headers=headers, json=QUESTION).status_code == 429
+
+
+def test_actions_are_proposed_not_saved_and_confirm_uses_the_normal_endpoints(client, db):
+    admin = auth_headers(login(client))
+    mine = create_user_with_permissions(db, "act.mine@example.com", "Act Mine", CRM_EDIT)
+    other = create_user_with_permissions(db, "act.other@example.com", "Act Other", CRM_EDIT)
+    own = _lead(client, admin, "Act Own", "01770000511", mine.id)
+    hidden = _lead(client, admin, "Act Hidden", "01770000512", other.id)
+    code = own["lead_code"]
+    url = f"/api/v1/crm/leads/{own['id']}"
+    before = client.get(url, headers=admin).json()
+
+    proposed = []
+
+    def propose(name, args):
+        return assistant.run_tool(db, mine, name, args, proposed)
+
+    assert propose("add_note", {"lead_code": hidden["lead_code"], "note": "x"})[1] is True
+    # No delete permission, and not a leader, so neither is offered.
+    assert propose("junk_restore_delete", {"lead_code": code, "action": "delete"})[1] is True
+    assert propose("assign_lead", {"lead_code": code, "person": "Act Other"})[1] is True
+    assert propose("change_stage", {"lead_code": code, "stage": "Nope"})[1] is True
+    assert proposed == []
+
+    for name, args in [
+        ("add_note", {"lead_code": code, "note": "Wants a corner plot"}),
+        ("change_stage", {"lead_code": code, "stage": "potential"}),
+        ("edit_lead", {"lead_code": code, "address": "Uttara"}),
+        ("add_follow_up", {"lead_code": code, "communication_status": "Call Received", "comment": "Call again",
+                           "next_type": "call", "next_at": "2099-01-01T11:00"}),
+        ("create_lead", {"name": "Act New", "mobile": "01770000513"}),
+    ]:
+        assert propose(name, args)[1] is False, name
+    assert client.get(url, headers=admin).json() == before  # nothing saved yet
+
+    headers = auth_headers(login(client, mine.email, "TestPass123"))
+    for action in proposed:
+        response = client.request(action["method"], f"/api/v1{action['path']}", headers=headers, json=action["body"])
+        assert response.status_code in (200, 201), (action["title"], response.text)
+    after = client.get(url, headers=admin).json()
+    assert after["stage_name"] == "Potential" and after["address"] == "Uttara" and after["name"] == "Act Own"
+    assert after["assigned_sr_id"] == mine.id
+
+
+def test_assign_junk_delete_sold_and_convert_proposals_match_their_endpoints(client, db):
+    admin_headers = auth_headers(login(client))
+    admin = db.get(User, client.get("/api/v1/auth/me", headers=admin_headers).json()["id"])
+    seller = create_user_with_permissions(db, "act.seller@example.com", "Act Seller", CRM_EDIT)
+    lead = _lead(client, admin_headers, "Act Admin Lead", "01770000521", seller.id)
+    code = lead["lead_code"]
+
+    for name, args in [
+        ("assign_lead", {"lead_code": code, "person": "act seller", "role": "cr"}),
+        ("junk_restore_delete", {"lead_code": code, "action": "junk", "reason": "Wrong number"}),
+        ("junk_restore_delete", {"lead_code": code, "action": "restore"}),
+        ("mark_sold", {"lead_code": code, "amount": 500000}),
+        ("convert_to_customer", {"lead_code": code}),
+        ("junk_restore_delete", {"lead_code": code, "action": "delete"}),
+    ]:
+        # Each is prepared and confirmed in turn, so it sees the lead as it is by then.
+        db.expire_all()
+        proposed = []
+        content, is_error = assistant.run_tool(db, admin, name, args, proposed)
+        assert not is_error, (name, content)
+        action = proposed[0]
+        response = client.request(action["method"], f"/api/v1{action['path']}", headers=admin_headers, json=action["body"])
+        assert response.status_code in (200, 201), (action["title"], response.text)
+    assert db.get(User, seller.id) is not None

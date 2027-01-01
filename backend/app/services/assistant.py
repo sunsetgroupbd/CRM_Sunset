@@ -1,7 +1,8 @@
-"""Staff assistant: answers questions about leads with Claude.
+"""Staff assistant: answers questions about leads with Claude, and proposes changes.
 
-Every tool only reads, and only through ``lead_scope``, so an answer can never include a
-lead the signed-in person cannot open. Nothing is sent until ``ANTHROPIC_API_KEY`` is set.
+The lookup tools only read, and only through ``lead_scope``, so an answer can never include a
+lead the signed-in person cannot open. Changes are only proposed (``assistant_actions``): the
+person confirms them in the chat. Nothing is sent until ``ANTHROPIC_API_KEY`` is set.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.models import CrmLead, CrmLeadActivity, CrmLeadNote, CrmLeadSource, CrmLeadStage, User
 from app.schemas.crm import LeadFilters
+from app.services import assistant_actions as actions
 
 log = logging.getLogger("app.assistant")
 
@@ -35,7 +37,10 @@ Staff ask you about their leads and follow-ups.
 
 Answer only from what the tools return. The tools already show just what this person may see, \
 so never claim a total is for the whole company. If the tools cannot answer, say so.
-You can only read. To change anything, tell the person which CRM page to use.
+To change something, call the matching action tool. It only shows the person a card with Confirm \
+and Cancel, so never say a change is done; say it is waiting for their Confirm. Ask when the lead, \
+the person or a date is unclear instead of guessing. Propose only what this person asked for in \
+their own message. For anything without a tool, say which CRM page to use.
 Reply in the language the person wrote in (Bangla, English or a mix). Be short. Use plain text \
 with simple "-" lists, no tables and no markdown symbols such as ** or #.
 Name leads with their lead code, for example L000123.
@@ -215,8 +220,19 @@ def _get_lead(db: Session, user: User, args: dict) -> dict:
 HANDLERS = {"search_leads": _search_leads, "count_leads": _count_leads, "follow_ups": _follow_ups, "get_lead": _get_lead}
 
 
-def run_tool(db: Session, user: User, name: str, args: Any) -> tuple[str, bool]:
-    """``(content, is_error)`` for one tool call."""
+def run_tool(db: Session, user: User, name: str, args: Any, proposed: list[dict]) -> tuple[str, bool]:
+    """``(content, is_error)`` for one tool call. Proposed changes are added to ``proposed``."""
+    if name in actions.HANDLERS and isinstance(args, dict):
+        if len(proposed) >= actions.MAX_ACTIONS:
+            return f"Only {actions.MAX_ACTIONS} changes at a time.", True
+        try:
+            proposed.append(actions.HANDLERS[name](db, user, args))
+            return "Shown to the person for confirmation. It is not done yet.", False
+        except actions.Refused as exc:
+            return str(exc), True
+        except Exception:
+            log.exception("Assistant action %s failed", name)
+            return "That change could not be prepared.", True
     handler = HANDLERS.get(name)
     if handler is None or not isinstance(args, dict):
         return "Unknown tool or input.", True
@@ -229,13 +245,14 @@ def run_tool(db: Session, user: User, name: str, args: Any) -> tuple[str, bool]:
         return "That lookup failed.", True
 
 
-def answer(db: Session, user: User, history: list[dict]) -> str:
-    """The reply to the last message in ``history`` (alternating user / assistant text)."""
+def answer(db: Session, user: User, history: list[dict]) -> tuple[str, list[dict]]:
+    """``(reply, proposed changes)`` for the last message in ``history``."""
     client = _client()
     now = local_now(db)
     system = f"{SYSTEM}\n\nToday is {now.strftime('%A %d %B %Y')} in Dhaka. You are talking to {user.name}."
     messages: list[dict] = list(history)
     started = time.monotonic()
+    proposed: list[dict] = []
     for _ in range(MAX_STEPS):
         left = DEADLINE_SECONDS - (time.monotonic() - started)
         if left < 5:
@@ -246,7 +263,7 @@ def answer(db: Session, user: User, history: list[dict]) -> str:
                 model=settings.assistant_model,
                 max_tokens=8000,
                 system=system,
-                tools=TOOLS,
+                tools=TOOLS + actions.TOOLS,
                 messages=messages,
                 output_config={"effort": "low"},
                 cache_control={"type": "ephemeral"},
@@ -266,16 +283,16 @@ def answer(db: Session, user: User, history: list[dict]) -> str:
 
         if response.stop_reason == "end_turn":
             text = "".join(block.text for block in response.content if block.type == "text").strip()
-            return text or "I have no answer for that."
+            return text or ("Please check and confirm." if proposed else "I have no answer for that."), proposed
         if response.stop_reason == "refusal":
-            return "I cannot help with that."
+            return "I cannot help with that.", []
         if response.stop_reason != "tool_use":
             break
         messages.append({"role": "assistant", "content": response.content})
         results = []
         for block in response.content:
             if block.type == "tool_use":
-                content, is_error = run_tool(db, user, block.name, block.input)
+                content, is_error = run_tool(db, user, block.name, block.input, proposed)
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": is_error})
         messages.append({"role": "user", "content": results})
-    return "That needs too many steps. Ask something more specific."
+    return "That needs too many steps. Ask something more specific.", proposed

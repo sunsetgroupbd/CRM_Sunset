@@ -64,4 +64,5 @@ def assistant_chat(
         raise AppError(429, "You have reached today's question limit.", "assistant_limit")
     record_audit(db, user.id, ACTION, "assistant", None, request=request)
     db.commit()
-    return {"reply": assistant.answer(db, user, [message.model_dump() for message in payload.messages])}
+    reply, proposed = assistant.answer(db, user, [message.model_dump() for message in payload.messages])
+    return {"reply": reply, "actions": proposed}
