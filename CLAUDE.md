@@ -111,6 +111,9 @@ it deletes the database volume.
   `POST /crm/call-sync` (save calls on the matching lead, source `app`, once per device call id; other numbers are
   ignored). Calls show Connected / Not connected; call reports have Connected and Not connected counts. API doc:
   `docs/call-sync-api.md`, code in `backend/app/api/v1/crm/call_sync.py`.
+- **Assigned leads feed (Dashboard):** `GET /crm/leads/assigned` returns every lead that has or had an SE, with
+  `updated_since` polling. Deleted, junked and unassigned leads stay listed with `is_active: false`. API doc:
+  `docs/assigned-leads-api.md`.
 - **Meeting sync (Call Dashboard):** `POST /crm/meetings/sync` upserts 1-200 meetings by `external_id`
   (older `updated_at` skipped, bad rows in `errors`, `deleted: true` hides). The token needs CRM View All + Edit.
   Shown on the Meetings page (sidebar, Sales), the lead's Meetings tab and per user (Settings -> Users).

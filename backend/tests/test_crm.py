@@ -640,3 +640,67 @@ def test_new_assignment_endpoint_needs_the_stage(client, db):
     response = client.get("/api/v1/crm/leads/new-assignment", headers=headers)
     assert response.status_code == 404, response.text
 
+
+
+def test_assigned_leads_feed_reports_changes_and_removals(client, db):
+    headers = auth_headers(login(client))
+    rep = _create_seeded_role_user(db, "assigned.feed.rep@example.com", "Feed Rep", "sales_executive")
+    newer = _create_lead(
+        client, headers, name="Feed Newer", mobile="01770000401", assigned_sr_id=rep.id, lead_date="2026-05-02"
+    )
+    older = _create_lead(
+        client, headers, name="Feed Older", mobile="01770000402", assigned_sr_id=rep.id, lead_date="2024-01-15"
+    )
+    never = _create_lead(client, headers, name="Feed Never Assigned", mobile="01770000403")
+
+    def feed(**params):
+        response = client.get("/api/v1/crm/leads/assigned", headers=headers, params=params)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    body = feed()
+    ids = [item["id"] for item in body["items"]]
+    assert ids == [older["id"], newer["id"]]
+    assert never["id"] not in ids
+    assert body["items"][0]["assigned_sr_job_id"] == rep.employee.employee_code
+    assert body["items"][0]["is_active"] is True
+    assert "New Assignment" in body["stage_names"] and "Lead Fair" in body["source_names"]
+    assert [item["id"] for item in feed(page=2, page_size=1)["items"]] == [newer["id"]]
+
+    since = body["server_time"]
+    assert feed(updated_since=since)["items"] == []
+
+    assert client.delete(f"/api/v1/crm/leads/{older['id']}", headers=headers).status_code == 200
+    unassigned = client.put(
+        f"/api/v1/crm/leads/{newer['id']}",
+        headers=headers,
+        json={"name": "Feed Newer", "mobile": "01770000401", "assigned_sr_id": None},
+    )
+    assert unassigned.status_code == 200, unassigned.text
+
+    changed = {item["id"]: item for item in feed(updated_since=since)["items"]}
+    assert set(changed) == {older["id"], newer["id"]}
+    assert changed[older["id"]]["deleted"] is True
+    assert changed[older["id"]]["is_active"] is False
+    assert changed[newer["id"]]["deleted"] is False
+    assert changed[newer["id"]]["is_active"] is False
+    assert changed[newer["id"]]["assigned_sr_job_id"] is None
+
+    # The same moment written in Dhaka time gives the same rows.
+    from datetime import datetime, timedelta, timezone
+
+    dhaka = datetime.fromisoformat(since.replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=6)))
+    assert {item["id"] for item in feed(updated_since=dhaka.isoformat())["items"]} == set(changed)
+
+
+def test_assigned_leads_feed_follows_lead_scope(client, db):
+    headers = auth_headers(login(client))
+    mine = _create_seeded_role_user(db, "feed.scope.mine@example.com", "Scope Mine", "sales_executive")
+    other = _create_seeded_role_user(db, "feed.scope.other@example.com", "Scope Other", "sales_executive")
+    own = _create_lead(client, headers, name="Scope Own", mobile="01770000411", assigned_sr_id=mine.id)
+    _create_lead(client, headers, name="Scope Hidden", mobile="01770000412", assigned_sr_id=other.id)
+
+    rep_headers = auth_headers(login(client, mine.email, "TestPass123"))
+    response = client.get("/api/v1/crm/leads/assigned", headers=rep_headers)
+    assert response.status_code == 200, response.text
+    assert [item["id"] for item in response.json()["items"]] == [own["id"]]

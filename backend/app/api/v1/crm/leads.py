@@ -1,5 +1,5 @@
 import os
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import and_, exists, func, or_, select
@@ -44,6 +44,7 @@ from app.models import (
     CrmLeadAssignment,
     CrmLeadNote,
     CrmLeadRequirement,
+    CrmLeadSource,
     CrmLeadStage,
     CrmLeadStageHistory,
     CrmVisit,
@@ -120,6 +121,58 @@ def new_assignment_leads(
     """New Assignment stage leads with an assigned employee, plus each employee's visible leads."""
     forced = filters.model_copy(update={"stage_id": new_assignment_stage_id(db)})
     return _leads_page(db, user, forced, page, page_size, sort, order)
+
+
+def _utc_text(value: datetime) -> str:
+    return value.isoformat() + "Z"
+
+
+@router.get("/leads/assigned")
+def assigned_leads(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(200, ge=1, le=200),
+    updated_since: datetime | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(GROUP, "view")),
+):
+    """Every lead that has, or has had, an executive (SE), oldest first. See docs/assigned-leads-api.md.
+
+    Deleted, junked and unassigned leads stay in the list with ``is_active`` false, so a caller can
+    drop them. Nothing leaves the list, so paging never skips a row.
+    """
+    server_time = now_utc()
+    once_assigned = exists().where(
+        CrmLeadAssignment.lead_id == CrmLead.id,
+        CrmLeadAssignment.assignment_role == "sr",
+        CrmLeadAssignment.to_user_id.is_not(None),
+    )
+    stmt = lead_scope(select(CrmLead), db, user).where(or_(CrmLead.assigned_sr_id.is_not(None), once_assigned))
+    if updated_since is not None:
+        if updated_since.tzinfo is not None:
+            updated_since = updated_since.astimezone(timezone.utc).replace(tzinfo=None)
+        stmt = stmt.where(CrmLead.updated_at > updated_since)
+    total = count_query(db, stmt)
+    stmt = stmt.order_by(CrmLead.lead_date, CrmLead.created_at, CrmLead.id)
+    leads = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
+    items = []
+    for lead, row in zip(leads, decorate_leads(db, leads)):
+        keys = (
+            "id", "lead_code", "name", "mobile", "source_name", "category_name", "stage_name",
+            "assigned_sr_job_id", "assigned_sr_name", "lead_date", "campaign_id", "project_name",
+            "area_name", "status",
+        )
+        item = {key: row[key] for key in keys}
+        item["updated_at"] = _utc_text(lead.updated_at)
+        item["deleted"] = lead.is_deleted
+        item["is_active"] = not lead.is_deleted and lead.status != "junk" and lead.assigned_sr_id is not None
+        items.append(item)
+    names = lambda model: list(db.scalars(select(model.name).order_by(model.sort_order, model.name)).all())
+    return {
+        **page_dict(items, total, page, page_size),
+        "server_time": _utc_text(server_time),
+        "source_names": names(CrmLeadSource),
+        "stage_names": names(CrmLeadStage),
+    }
 
 
 @router.get("/leads/export")
