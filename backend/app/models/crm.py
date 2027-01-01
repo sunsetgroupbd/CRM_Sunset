@@ -515,6 +515,8 @@ class CrmMeeting(Base):
     # The "meeting" activity this meeting wrote on its lead (updated, not repeated, on later syncs).
     lead_activity_id: Mapped[str | None] = mapped_column(String(36))
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Deleted in the CRM by a Super Admin: later syncs must not bring it back.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime)
     source_updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     synced_by: Mapped[str | None] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_utc, nullable=False)

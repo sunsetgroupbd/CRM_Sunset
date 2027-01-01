@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter, RefreshCw } from "lucide-react";
+import { Filter, RefreshCw, Trash2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
@@ -19,6 +19,7 @@ import {
 } from "@/components/crm/meetings";
 import { useAssignableUsers } from "@/components/crm/useCrmData";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type DataColumn } from "@/components/ui/DataTable";
 import { DateInput } from "@/components/ui/DateInput";
 import { FilterDrawer } from "@/components/ui/FilterDrawer";
@@ -96,6 +97,9 @@ function MeetingsView() {
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [fetchStatus, setFetchStatus] = useState<CrmMeetingFetchStatus | null>(null);
   const [fetching, setFetching] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CrmMeeting | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -108,6 +112,7 @@ function MeetingsView() {
       setRows(data.items);
       setTotal(data.total);
       setSummary(data.summary);
+      setCanDelete(data.can_delete);
       setUpdatedAt(new Date());
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "The meetings could not be loaded.");
@@ -139,6 +144,23 @@ function MeetingsView() {
       setFetching(false);
     }
     await load();
+  }
+
+  async function remove() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/crm/meetings/${deleteTarget.id}`);
+      setDeleteTarget(null);
+      // Step back when the last row of a later page was removed.
+      if (rows.length === 1 && page > 1) setPage(page - 1);
+      else await load();
+    } catch (caught) {
+      setDeleteTarget(null);
+      setError(caught instanceof ApiError ? caught.message : "The meeting could not be deleted.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const activeCount = Object.values(applied).filter(Boolean).length;
@@ -216,6 +238,23 @@ function MeetingsView() {
       ),
     },
   ];
+  if (canDelete) {
+    columns.push({
+      key: "actions",
+      header: "",
+      render: (row) => (
+        <button
+          type="button"
+          aria-label="Delete meeting"
+          title="Delete"
+          onClick={() => setDeleteTarget(row)}
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-danger hover:bg-danger-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ),
+    });
+  }
 
   const chips: { key: string; label: string; value: string; status?: string }[] = summary
     ? [
@@ -346,6 +385,15 @@ function MeetingsView() {
         searchPlaceholder="Search customer, mobile, lead code or employee"
         emptyTitle="No meetings found"
         minWidthClass="min-w-[1100px]"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete this meeting?"
+        message="This cannot be undone. It will not be fetched again."
+        loading={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void remove()}
       />
 
       <FilterDrawer

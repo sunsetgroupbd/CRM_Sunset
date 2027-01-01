@@ -21,10 +21,10 @@ from app.api.deps import require_permission
 from app.api.utils import count_query, page_dict
 from app.api.v1.crm.common import lead_team_ids, scoped_lead_ids, team_member_ids, try_clean_mobile
 from app.core.audit import record_audit
-from app.core.database import get_db
-from app.core.errors import AppError
+from app.core.database import get_db, now_utc
+from app.core.errors import AppError, not_found
 from app.core.permissions import can_view_all
-from app.models import CrmCampaign, CrmLead, CrmMeeting, Employee, User
+from app.models import CrmCampaign, CrmLead, CrmLeadActivity, CrmMeeting, Employee, User
 from app.services.meeting_leads import MeetingLeads
 
 router = APIRouter()
@@ -248,7 +248,7 @@ def upsert_meetings(db: Session, raws: list[Any], actor_id: str | None) -> dict[
 
         incoming_at = _utc_naive(item.updated_at)
         row = db.scalar(select(CrmMeeting).where(CrmMeeting.external_id == item.external_id))
-        if row is not None and row.source_updated_at >= incoming_at:
+        if row is not None and (row.removed_at or row.source_updated_at >= incoming_at):
             counts["skipped"] += 1
             continue
 
@@ -445,4 +445,41 @@ def list_meetings(
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
-    return {**page_dict(_payloads(db, list(rows)), total, page, page_size), "summary": summary}
+    return {
+        **page_dict(_payloads(db, list(rows)), total, page, page_size),
+        "summary": summary,
+        "can_delete": _is_super_admin(user),
+    }
+
+
+def _is_super_admin(user: User) -> bool:
+    return bool(user.role and user.role.slug == "super_admin")
+
+
+@router.delete("/meetings/{meeting_id}")
+def delete_meeting(
+    meeting_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(GROUP, "view")),
+):
+    """Super Admin only. The meeting and its activity on the lead go; the lead stays."""
+    if not _is_super_admin(user):
+        raise AppError(403, "Only a Super Admin can delete meetings.", "super_admin_only")
+    row = db.get(CrmMeeting, meeting_id)
+    if row is None or row.is_deleted:
+        raise not_found("Meeting")
+    if row.lead_activity_id:
+        activity = db.get(CrmLeadActivity, row.lead_activity_id)
+        if activity is not None:
+            db.delete(activity)
+        row.lead_activity_id = None
+    row.is_deleted = True
+    row.removed_at = now_utc()
+    record_audit(
+        db, user.id, "delete", "crm_meeting", row.id,
+        old_values={"external_id": row.external_id, "meeting_date": row.meeting_date.isoformat(), "job_id": row.job_id},
+        request=request,
+    )
+    db.commit()
+    return {"message": "Meeting deleted."}

@@ -2,7 +2,7 @@
 
 from sqlalchemy import select
 
-from app.models import CrmCampaign, CrmMeeting, CrmTeam, CrmTeamMember
+from app.models import CrmCampaign, CrmLeadActivity, CrmMeeting, CrmTeam, CrmTeamMember
 from tests.conftest import auth_headers, create_user_with_permissions, job_id_for, login
 
 SYNC = "/api/v1/crm/meetings/sync"
@@ -201,3 +201,28 @@ def test_list_scope_filters_and_summary(client, db):
     assert {item["external_id"] for item in by_job["items"]} == {"s1", "s2"}
     assert client.get(LIST, headers=headers, params={"status": "cancelled"}).json()["total"] == 1
     assert client.get(LIST, headers=headers, params={"search": "Rahim"}).json()["total"] == 3
+
+
+def test_only_super_admin_deletes_and_sync_does_not_restore(client, db):
+    headers = auth_headers(login(client))
+    se, job = _employee(db)
+    _sync(client, headers, _meeting(job_id=job))
+    row = client.get(LIST, headers=headers).json()
+    assert row["can_delete"] is True
+    meeting_id, lead_id = row["items"][0]["id"], row["items"][0]["lead_id"]
+
+    everything = {"crm": (True, True, True, True)}
+    other = create_user_with_permissions(db, "other.admin@example.com", "Other Admin", everything)
+    other_headers = auth_headers(login(client, other.email, "TestPass123"))
+    assert client.get(LIST, headers=other_headers).json()["can_delete"] is False
+    assert client.delete(f"{LIST}/{meeting_id}", headers=other_headers).status_code == 403
+
+    assert client.delete(f"{LIST}/{meeting_id}", headers=headers).status_code == 200
+    assert client.get(LIST, headers=headers).json()["total"] == 0
+    assert client.delete(f"{LIST}/{meeting_id}", headers=headers).status_code == 404
+    assert db.scalar(select(CrmLeadActivity).where(CrmLeadActivity.lead_id == lead_id)) is None
+    assert client.get(f"/api/v1/crm/leads/{lead_id}", headers=headers).status_code == 200
+
+    newer = _meeting(job_id=job, updated_at="2027-01-01T10:00:00+06:00")
+    assert _sync(client, headers, newer)["skipped"] == 1
+    assert client.get(LIST, headers=headers).json()["total"] == 0

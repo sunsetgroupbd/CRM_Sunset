@@ -794,6 +794,7 @@ export interface CrmSalesActivityFetchStatus {
 }
 
 export interface CrmMeetingsPage extends Page<CrmMeeting> {
+  can_delete: boolean;
   summary: CrmMeetingSummary;
 }
 
