@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { AssistantWidget } from "@/components/crm/AssistantWidget";
 import { MobileDrawer, SidebarContent } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { cn } from "@/lib/cn";
@@ -61,10 +62,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className={cn("min-h-screen transition-[padding] duration-200", collapsed ? "lg:pl-[76px]" : "lg:pl-[256px]")}>
         <Topbar onOpenMenu={() => setMobileOpen(true)} />
-        <main id="main-content" className="mx-auto w-full max-w-[1440px] px-3 py-4 md:px-6 md:py-6 lg:py-7">
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] px-3 pb-24 pt-4 md:px-6 md:pt-6 lg:pt-7">
           {children}
         </main>
       </div>
+
+      <AssistantWidget />
     </div>
   );
 }

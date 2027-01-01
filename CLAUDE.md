@@ -114,7 +114,7 @@ it deletes the database volume.
 - **Assigned leads feed (Dashboard):** `GET /crm/leads/assigned` returns every lead that has or had an SE, with
   `updated_since` polling. Deleted, junked and unassigned leads stay listed with `is_active: false`. API doc:
   `docs/assigned-leads-api.md`.
-- **Assistant (sidebar, Sales):** staff chat answered by Claude (`app/services/assistant.py`). Read-only tools,
+- **Assistant (chat button, bottom-right of every page, `components/crm/AssistantWidget.tsx`):** staff chat answered by Claude (`app/services/assistant.py`). Read-only tools,
   all through `lead_scope`. "Not connected yet" until `ANTHROPIC_API_KEY` is set; daily cap per person.
 - **Meeting sync (Call Dashboard):** `POST /crm/meetings/sync` upserts 1-200 meetings by `external_id`
   (older `updated_at` skipped, bad rows in `errors`, `deleted: true` hides). The token needs CRM View All + Edit.
